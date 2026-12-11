@@ -9,7 +9,10 @@ export default defineConfig({
     // Pone el nombre de la app (couple.config.ts) en <title>.
     { name: 'app-name', transformIndexHtml: (html: string) => html.replaceAll('%APP_NAME%', COUPLE.appName) },
     VitePWA({
-      registerType: 'autoUpdate',
+      // Al haber versión nueva la app muestra un aviso (src/components/UpdatePrompt.tsx)
+      // y se actualiza cuando la tocas, en vez de esperar a que la cierres.
+      registerType: 'prompt',
+      injectRegister: false,
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: COUPLE.appName,
