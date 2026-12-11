@@ -141,7 +141,7 @@ export function HistoryPanel() {
           icon: <IconQuote />,
           title: `“${q.text}”`,
           sub: q.saidBy ? (q.saidBy === 'ambos' ? 'Los dos' : PEOPLE[q.saidBy]) : undefined,
-          open: () => navigate('/frases'),
+          open: () => navigate('/nosotros?v=frases'),
         })
     return list.sort((a, b) => b.on.localeCompare(a.on))
   }, [movies, places, dates, quotes, moments, navigate])

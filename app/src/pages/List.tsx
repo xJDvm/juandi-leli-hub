@@ -83,7 +83,7 @@ export function List() {
 
   return (
     <>
-      <PageHead title="Lista" />
+      <PageHead title="Lista" back />
 
       <form
         className="quick-add"

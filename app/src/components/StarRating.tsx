@@ -1,14 +1,14 @@
-import { Star as StarIcon } from 'lucide-react'
+import { Star as StarIcon } from '@phosphor-icons/react'
 import { useState, type KeyboardEvent } from 'react'
 
-/** Estrella de lucide; la parte rellena se recorta por ancho (admite medias y decimales). */
+/** Estrella de Phosphor; la parte rellena se recorta por ancho (admite medias y decimales). */
 function Star({ fill }: { fill: number }) {
   return (
     <span className="star-glyph" aria-hidden="true">
-      <StarIcon className="star-empty" strokeWidth={0} fill="currentColor" />
+      <StarIcon className="star-empty" weight="fill" />
       {fill > 0 && (
         <span className="star-clip" style={{ width: `${fill * 100}%` }}>
-          <StarIcon className="star-full" strokeWidth={0} fill="currentColor" />
+          <StarIcon className="star-full" weight="fill" />
         </span>
       )}
     </span>

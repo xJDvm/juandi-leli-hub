@@ -19,9 +19,9 @@
     "worker:dev": "npm run build && wrangler dev"
   },
   "dependencies": {
+    "@phosphor-icons/react": "^2.1.10",
     "@simplewebauthn/browser": "^14.2.0",
     "@simplewebauthn/server": "^14.2.0",
-    "lucide-react": "^1.90.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7"

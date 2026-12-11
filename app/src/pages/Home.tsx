@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { COUPLE } from '../../couple.config'
 import { AccountSheet } from '../components/Account'
-import { MoreButton } from '../components/MoreMenu'
 import { DateSheet, blankDate } from '../components/DateSheet'
 import { LoveNoteCard, LoveNoteSheet } from '../components/LoveNote'
 import { MomentSheet } from '../components/MomentSheet'
@@ -179,7 +178,6 @@ export function Home() {
               <span>días</span>
             </Link>
           )}
-          <MoreButton />
         </div>
       </header>
 
@@ -342,7 +340,7 @@ export function Home() {
       </section>
 
       {quote && (
-        <Link to="/frases" className="quote-sign">
+        <Link to="/nosotros?v=frases" className="quote-sign">
           {quote.text}
         </Link>
       )}

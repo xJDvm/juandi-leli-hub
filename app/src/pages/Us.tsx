@@ -1,32 +1,35 @@
 import { useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { MoreButton } from '../components/MoreMenu'
-import { IconBook, IconCalendar, IconHeart } from '../components/icons'
+import { IconBook, IconCalendar, IconHeart, IconQuote } from '../components/icons'
 import { PageHead } from '../components/ui'
 import { togetherSince } from '../lib/dates'
 import { useStore } from '../lib/store'
 import { CalendarPanel } from './Calendar'
 import { HistoryPanel } from './History'
+import { QuotesPanel } from './Quotes'
 
-type Tab = 'calendario' | 'historia'
+type Tab = 'calendario' | 'historia' | 'frases'
+const TABS: { id: Tab; label: string; Icon: () => React.ReactNode }[] = [
+  { id: 'calendario', label: 'Calendario', Icon: IconCalendar },
+  { id: 'historia', label: 'Historia', Icon: IconBook },
+  { id: 'frases', label: 'Frases', Icon: IconQuote },
+]
 
 /**
- * "Nosotros": dos cosas y nada más. El calendario (lo que viene) y la historia (lo vivido).
- * Lo ocasional (regalos, frases, ruleta, estadísticas, cuenta) está en el menú "Más".
+ * "Nosotros": todo lo de la relación en un solo lugar. Lo que viene (calendario), lo vivido
+ * (historia) y lo que se dijeron (frases). Las herramientas sueltas viven en "Más".
  */
 export function Us() {
   const dates = useStore((s) => s.dates)
   const [params, setParams] = useSearchParams()
-  const tab: Tab = params.get('v') === 'historia' ? 'historia' : 'calendario'
+  const tab: Tab = TABS.find((t) => t.id === params.get('v'))?.id ?? 'calendario'
   const together = useMemo(() => togetherSince(dates), [dates])
 
-  const setTab = (t: Tab) => setParams(t === 'historia' ? { v: 'historia' } : {}, { replace: true })
+  const setTab = (t: Tab) => setParams(t === 'calendario' ? {} : { v: t }, { replace: true })
 
   return (
     <>
-      <PageHead title="Nosotros">
-        <MoreButton />
-      </PageHead>
+      <PageHead title="Nosotros" />
 
       {together && (
         <p className="together-line us-together">
@@ -38,19 +41,23 @@ export function Us() {
         </p>
       )}
 
-      <div className="segmented slider us-tabs" role="tablist" style={{ ['--i' as string]: tab === 'calendario' ? 0 : 1, ['--n' as string]: 2 }}>
-        <button role="tab" aria-selected={tab === 'calendario'} className={tab === 'calendario' ? 'on' : ''} onClick={() => setTab('calendario')}>
-          <IconCalendar />
-          Calendario
-        </button>
-        <button role="tab" aria-selected={tab === 'historia'} className={tab === 'historia' ? 'on' : ''} onClick={() => setTab('historia')}>
-          <IconBook />
-          Historia
-        </button>
+      <div
+        className="segmented slider us-tabs"
+        role="tablist"
+        style={{ ['--i' as string]: TABS.findIndex((t) => t.id === tab), ['--n' as string]: TABS.length }}
+      >
+        {TABS.map(({ id, label, Icon }) => (
+          <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>
+            <Icon />
+            {label}
+          </button>
+        ))}
       </div>
 
       <div className="view-body" key={tab}>
-        {tab === 'calendario' ? <CalendarPanel /> : <HistoryPanel />}
+        {tab === 'calendario' && <CalendarPanel />}
+        {tab === 'historia' && <HistoryPanel />}
+        {tab === 'frases' && <QuotesPanel />}
       </div>
     </>
   )

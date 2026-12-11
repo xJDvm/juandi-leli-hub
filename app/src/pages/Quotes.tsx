@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { Sheet } from '../components/Sheet'
 import { IconPlus, IconQuote } from '../components/icons'
-import { Empty, PageHead } from '../components/ui'
+import { Empty, Fab } from '../components/ui'
 import { formatDate, today } from '../lib/format'
 import { currentUser, deleteQuote, saveQuote, useStore } from '../lib/store'
 import { PEOPLE, type Quote, type QuoteAuthor } from '../lib/types'
@@ -81,7 +81,8 @@ function QuoteSheet({ quote, onClose }: { quote: Quote | null; onClose: () => vo
   )
 }
 
-export function Quotes() {
+/** Frases (pestaña de "Nosotros"). */
+export function QuotesPanel() {
   const quotes = useStore((s) => s.quotes)
   const [open, setOpen] = useState<Quote | null | 'new'>(null)
   const sorted = useMemo(
@@ -91,11 +92,6 @@ export function Quotes() {
 
   return (
     <>
-      <PageHead title="Frases" back>
-        <button className="icon-btn" onClick={() => setOpen('new')} aria-label="Agregar frase">
-          <IconPlus />
-        </button>
-      </PageHead>
 
       {sorted.length === 0 ? (
         <Empty icon={<IconQuote />} text="Cuando alguno diga algo memorable, guárdenlo aquí." action="Agregar frase" onAction={() => setOpen('new')} />
@@ -112,6 +108,10 @@ export function Quotes() {
           })}
         </div>
       )}
+
+      <Fab label="Agregar frase" onClick={() => setOpen('new')}>
+        <IconPlus />
+      </Fab>
 
       {open && <QuoteSheet key={open === 'new' ? 'new' : open.id} quote={open === 'new' ? null : open} onClose={() => setOpen(null)} />}
     </>

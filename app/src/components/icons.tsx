@@ -1,92 +1,96 @@
 /**
- * Íconos de la app: todos vienen de lucide-react (https://lucide.dev), una sola familia con el
- * mismo grosor y estilo. Aquí solo se les da nombre según su uso, para cambiar un ícono en un
- * único lugar.
+ * Íconos de la app: todos vienen de Phosphor (https://phosphoricons.com), una sola familia.
+ * Cada ícono tiene variante de contorno ("regular") y rellena ("fill"); la barra inferior usa la
+ * rellena para la sección activa, como las apps nativas. Aquí solo se les da nombre según su uso,
+ * para cambiar un ícono en un único lugar.
  */
 import {
+  Airplane,
+  ArrowSquareOut,
   Bell,
-  BookHeart,
-  CalendarDays,
+  BookOpenText,
+  CalendarDots,
   Camera,
-  ChartColumn,
+  CaretLeft,
+  CaretRight,
+  ChartBar,
   Check,
-  ChevronLeft,
-  ChevronRight,
   Clock,
   Coffee,
-  Dices,
-  Ellipsis,
-  ExternalLink,
-  Film,
+  DiceFive,
+  DotsThreeOutline,
+  FilmSlate,
+  ForkKnife,
+  GitCommit,
   Gift,
-  GitCommitVertical,
   Heart,
   House,
-  KeyRound,
-  LayoutGrid,
+  Key,
   ListChecks,
+  MagnifyingGlass,
   MapPin,
-  Pencil,
-  Plane,
+  PaperPlaneTilt,
+  PencilSimple,
   Plus,
-  Quote,
-  Search,
-  Send,
+  Quotes,
   Shuffle,
-  Sparkles,
+  Sparkle,
+  SquaresFour,
   Star,
-  Trees,
+  Tree,
   User,
-  UtensilsCrossed,
   Wallet,
   Wine,
   X,
-  type LucideIcon,
-} from 'lucide-react'
+  type Icon as PhosphorIcon,
+  type IconWeight,
+} from '@phosphor-icons/react'
 
-const icon = (Icon: LucideIcon, props: { fill?: string; strokeWidth?: number } = {}) => {
-  const C = () => <Icon aria-hidden="true" strokeWidth={props.strokeWidth ?? 1.9} fill={props.fill ?? 'none'} />
+export type IconProps = { weight?: IconWeight }
+
+const icon = (Icon: PhosphorIcon, fallback: IconWeight = 'regular') => {
+  const C = ({ weight }: IconProps = {}) => <Icon aria-hidden="true" weight={weight ?? fallback} />
   C.displayName = Icon.displayName
   return C
 }
 
-export const IconFilm = icon(Film)
-export const IconDice = icon(Dices)
-export const IconChart = icon(ChartColumn)
-export const IconQuote = icon(Quote)
-export const IconPlus = icon(Plus, { strokeWidth: 2.2 })
-export const IconClose = icon(X)
-export const IconKey = icon(KeyRound)
+export const IconFilm = icon(FilmSlate)
+export const IconDice = icon(DiceFive)
+export const IconChart = icon(ChartBar)
+export const IconQuote = icon(Quotes)
+export const IconPlus = icon(Plus, 'bold')
+export const IconClose = icon(X, 'bold')
+export const IconKey = icon(Key)
 /** Corazón relleno (marca de la app). */
-export const IconHeart = icon(Heart, { fill: 'currentColor', strokeWidth: 0 })
+export const IconHeart = icon(Heart, 'fill')
 export const IconHeartLine = icon(Heart)
-export const IconEdit = icon(Pencil)
+export const IconEdit = icon(PencilSimple)
 export const IconHome = icon(House)
-export const IconSpark = icon(Sparkles)
-export const IconBack = icon(ChevronLeft, { strokeWidth: 2.2 })
-export const IconCalendar = icon(CalendarDays)
+export const IconSpark = icon(Sparkle, 'fill')
+export const IconBack = icon(CaretLeft, 'bold')
+export const IconCalendar = icon(CalendarDots)
 export const IconPin = icon(MapPin)
-export const IconFork = icon(UtensilsCrossed)
+export const IconFork = icon(ForkKnife)
 export const IconCup = icon(Coffee)
 export const IconGlass = icon(Wine)
-export const IconTree = icon(Trees)
-export const IconPlane = icon(Plane)
+export const IconTree = icon(Tree)
+export const IconPlane = icon(Airplane)
 export const IconGift = icon(Gift)
-export const IconExternal = icon(ExternalLink)
-export const IconSearch = icon(Search)
+export const IconExternal = icon(ArrowSquareOut)
+export const IconSearch = icon(MagnifyingGlass)
 export const IconStar = icon(Star)
 export const IconUser = icon(User)
 export const IconList = icon(ListChecks)
-export const IconCheck = icon(Check, { strokeWidth: 3 })
+export const IconCheck = icon(Check, 'bold')
 export const IconCamera = icon(Camera)
 export const IconWallet = icon(Wallet)
-export const IconBook = icon(BookHeart)
-export const IconSend = icon(Send)
+export const IconBook = icon(BookOpenText)
+export const IconSend = icon(PaperPlaneTilt)
 export const IconBell = icon(Bell)
-export const IconChevronLeft = icon(ChevronLeft, { strokeWidth: 2.2 })
-export const IconChevronRight = icon(ChevronRight, { strokeWidth: 2.2 })
+export const IconChevronLeft = icon(CaretLeft, 'bold')
+export const IconChevronRight = icon(CaretRight, 'bold')
 export const IconShuffle = icon(Shuffle)
-export const IconGrid = icon(LayoutGrid)
-export const IconTimeline = icon(GitCommitVertical)
+export const IconGrid = icon(SquaresFour)
+export const IconTimeline = icon(GitCommit)
 export const IconClock = icon(Clock)
-export const IconMore = icon(Ellipsis, { strokeWidth: 2.4 })
+export const IconMore = icon(DotsThreeOutline, 'fill')

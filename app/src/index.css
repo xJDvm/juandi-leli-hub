@@ -214,14 +214,42 @@ p {
   transition: color 150ms ease;
 }
 
+.nav-ico {
+  position: relative;
+  display: block;
+}
+
 .nav a svg {
-  width: 22px;
-  height: 22px;
+  display: block;
+  width: 24px;
+  height: 24px;
   transition: transform 160ms var(--ease-out);
 }
 
 .nav a:active svg {
   transform: scale(0.9);
+}
+
+.nav a.active svg {
+  animation: nav-pop 320ms var(--ease-out);
+}
+
+@keyframes nav-pop {
+  40% {
+    transform: scale(1.14);
+  }
+}
+
+/* Hay pendientes en la lista (vive en "Más"). */
+.nav-dot {
+  position: absolute;
+  top: -1px;
+  right: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent-ink);
+  box-shadow: 0 0 0 2px var(--bg);
 }
 
 .nav a.active {
@@ -3019,48 +3047,6 @@ html.kb-open .fab {
   align-items: center;
   gap: 4px;
 }
-.more-btn {
-  background: var(--card);
-}
-
-.more-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-.more-tile {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  padding: 14px;
-  border: 0;
-  border-radius: 18px;
-  background: var(--surface-2);
-  color: var(--text);
-  text-align: left;
-  transition: transform 160ms var(--ease-out);
-  animation: rise 380ms var(--ease-out) backwards;
-  animation-delay: calc(var(--i, 0) * 50ms + 80ms);
-}
-.more-tile:active {
-  transform: scale(0.96);
-}
-.more-tile .quick-ico {
-  margin-bottom: 6px;
-  background: var(--surface-3);
-}
-.more-tile strong {
-  font-weight: 700;
-}
-.more-tile > span:last-child {
-  font-size: 13px;
-  color: var(--text-2);
-}
-.more-account {
-  margin-top: 12px;
-}
-
 /* =====================================================================
  * Historia animada
  * ===================================================================== */
@@ -3414,4 +3400,41 @@ html.kb-open .fab {
   .update-prompt {
     animation: none;
   }
+}
+
+/* ---------- Pestaña "Más" ---------- */
+.more-group {
+  animation: rise 380ms var(--ease-out) backwards;
+  animation-delay: calc(var(--i, 0) * 60ms);
+}
+.more-row {
+  text-decoration: none;
+  color: inherit;
+}
+.more-ico {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.more-ico svg {
+  width: 20px;
+  height: 20px;
+}
+.more-badge {
+  flex: none;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 22px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
