@@ -8,9 +8,7 @@ import { Quotes } from './pages/Quotes'
 import { Us } from './pages/Us'
 import { Places } from './pages/Places'
 import { List } from './pages/List'
-import { Timeline } from './pages/Timeline'
 import { Gifts } from './pages/Gifts'
-import { Calendar } from './pages/Calendar'
 import { IconFilm, IconHeart, IconHeartLine, IconHome, IconList, IconPin } from './components/icons'
 import { Toast } from './components/ui'
 import { EnrollPasskey } from './pages/EnrollPasskey'
@@ -62,7 +60,7 @@ function SyncNote() {
 }
 
 /** Subpáginas (se abren desde otra sección): estas sí entran con un fundido corto. */
-const SUB = ['/ruleta', '/stats', '/frases', '/historia', '/regalos', '/calendario']
+const SUB = ['/ruleta', '/stats', '/frases', '/regalos']
 
 function Pages() {
   const { pathname } = useLocation()
@@ -75,11 +73,11 @@ function Pages() {
         <Route path="/lugares" element={<Places />} />
         <Route path="/lista" element={<List />} />
         <Route path="/nosotros" element={<Us />} />
-        <Route path="/historia" element={<Timeline />} />
+        <Route path="/historia" element={<Navigate to="/nosotros?v=historia" replace />} />
         <Route path="/regalos" element={<Gifts />} />
         <Route path="/gastos" element={<Navigate to="/nosotros" replace />} />
-        <Route path="/calendario" element={<Calendar />} />
-        <Route path="/fechas" element={<Navigate to="/calendario" replace />} />
+        <Route path="/calendario" element={<Navigate to="/nosotros" replace />} />
+        <Route path="/fechas" element={<Navigate to="/nosotros" replace />} />
         <Route path="/ruleta" element={<Roulette />} />
         <Route path="/stats" element={<Stats />} />
         <Route path="/frases" element={<Quotes />} />

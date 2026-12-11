@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
+import { useMemo, useRef, useState, type PointerEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { DateSheet, blankDate } from '../components/DateSheet'
 import { MomentSheet, blankMoment } from '../components/MomentSheet'
-import { IconCalendar, IconCamera, IconChevronLeft, IconChevronRight, IconGrid, IconHeart, IconList, IconPlus, IconTimeline } from '../components/icons'
-import { Empty, PageHead } from '../components/ui'
+import { IconCalendar, IconCamera, IconChevronLeft, IconChevronRight, IconGrid, IconHeart, IconList, IconPlus } from '../components/icons'
+import { Empty, Fab } from '../components/ui'
 import {
   WEEKDAYS,
   addDays,
@@ -24,11 +24,10 @@ import { photoUrl } from '../lib/photos'
 import { useStore } from '../lib/store'
 import { DATE_KIND_LABEL, type Moment, type Photo, type SpecialDate } from '../lib/types'
 
-type View = 'proximas' | 'mes' | 'linea'
+type View = 'proximas' | 'mes'
 const VIEWS: { id: View; label: string; Icon: () => React.ReactNode }[] = [
   { id: 'proximas', label: 'Próximas', Icon: IconList },
   { id: 'mes', label: 'Mes', Icon: IconGrid },
-  { id: 'linea', label: 'Línea', Icon: IconTimeline },
 ]
 
 /** Un evento ya ubicado en un día: una fecha especial (en su ocurrencia) o un recuerdo. */
@@ -69,14 +68,19 @@ function eventsBetween(dates: SpecialDate[], moments: Moment[], from: Date, to: 
 
 const ownerOf = (e: Ev) => (e.date ? `date:${e.date.id}` : `moment:${e.moment!.id}`)
 
-/** Calendario de los dos: lo que viene, el mes completo y una línea de tiempo con lo vivido. */
-export function Calendar() {
+/** Calendario de los dos (pestaña de "Nosotros"): lo que viene y el mes completo. */
+export function CalendarPanel() {
   const dates = useStore((s) => s.dates)
   const moments = useStore((s) => s.moments)
   const photos = useStore((s) => s.photos)
   const [params, setParams] = useSearchParams()
-  const view = (VIEWS.find((v) => v.id === params.get('v'))?.id ?? 'proximas') as View
-  const setView = (v: View) => setParams(v === 'proximas' ? {} : { v }, { replace: true })
+  const view: View = params.get('c') === 'mes' ? 'mes' : 'proximas'
+  const setView = (v: View) => {
+    const next = new URLSearchParams(params)
+    if (v === 'mes') next.set('c', 'mes')
+    else next.delete('c')
+    setParams(next, { replace: true })
+  }
   const [open, setOpen] = useState<Open>(null)
   const today = startOfToday()
 
@@ -104,13 +108,7 @@ export function Calendar() {
 
   return (
     <>
-      <PageHead title="Calendario" back>
-        <button className="icon-btn" onClick={() => newDate()} aria-label="Agregar fecha">
-          <IconPlus />
-        </button>
-      </PageHead>
-
-      <div className="segmented slider view-switch" role="tablist" style={{ ['--i' as string]: VIEWS.findIndex((v) => v.id === view), ['--n' as string]: 3 }}>
+      <div className="subtabs" role="tablist">
         {VIEWS.map(({ id, label, Icon }) => (
           <button key={id} role="tab" aria-selected={view === id} className={view === id ? 'on' : ''} onClick={() => setView(id)}>
             <Icon />
@@ -137,12 +135,11 @@ export function Calendar() {
       <div className="view-body" key={view}>
         {view === 'proximas' && <Upcoming dates={dates} byOwner={byOwner} onOpen={openEv} onAdd={() => newDate()} />}
         {view === 'mes' && <Month dates={dates} moments={moments} byOwner={byOwner} onOpen={openEv} onAddDate={newDate} onAddMoment={newMoment} />}
-        {view === 'linea' && <Line dates={dates} moments={moments} byOwner={byOwner} onOpen={openEv} />}
       </div>
 
-      <button className="fab" onClick={() => newDate()} aria-label="Nueva fecha o plan">
+      <Fab label="Nueva fecha o plan" onClick={() => newDate()}>
         <IconPlus />
-      </button>
+      </Fab>
 
       {open && 'date' in open && <DateSheet key={open.date.id} item={open.date} isNew={open.isNew} onClose={() => setOpen(null)} />}
       {open && 'moment' in open && <MomentSheet key={open.moment.id} moment={open.moment} isNew={open.isNew} onClose={() => setOpen(null)} />}
@@ -275,7 +272,7 @@ function Month({
         <button className="icon-btn" onClick={() => go(-1)} aria-label="Mes anterior">
           <IconChevronLeft />
         </button>
-        <h2 key={toIso(month)} className={`month-title ${dir ?? ''}`}>
+        <h2 key={`t-${toIso(month)}`} className={`month-title ${dir ?? ''}`}>
           {fmtMonthYear(month)}
         </h2>
         <button className="icon-btn" onClick={() => go(1)} aria-label="Mes siguiente">
@@ -287,7 +284,7 @@ function Month({
           <span key={d}>{d}</span>
         ))}
       </div>
-      <div className={`month-grid ${dir ?? ''}`} key={toIso(month)} onPointerDown={onDown} onPointerUp={onUp} onPointerCancel={() => (swipe.current = null)}>
+      <div className={`month-grid ${dir ?? ''}`} key={`g-${toIso(month)}`} onPointerDown={onDown} onPointerUp={onUp} onPointerCancel={() => (swipe.current = null)}>
         {cells.map((d) => {
           const iso = toIso(d)
           const evs = byDay.get(iso) ?? []
@@ -318,7 +315,7 @@ function Month({
         })}
       </div>
 
-      <section className="day-panel" key={toIso(selected)}>
+      <section className="day-panel" key={`p-${toIso(selected)}`}>
         <h3>{fmtFull(selected)}</h3>
         {dayEvents.length > 0 ? (
           <div className="rows">
@@ -341,97 +338,5 @@ function Month({
         </div>
       </section>
     </>
-  )
-}
-
-// ---------- Línea de tiempo ----------
-function Line({ dates, moments, byOwner, onOpen }: { dates: SpecialDate[]; moments: Moment[]; byOwner: Map<string, Photo[]>; onOpen: (e: Ev) => void }) {
-  const today = startOfToday()
-  const todayRef = useRef<HTMLDivElement>(null)
-  const list = useRef<HTMLDivElement>(null)
-  const dayKey = toIso(today)
-  const events = useMemo(() => {
-    const t = parseDate(dayKey)
-    return eventsBetween(dates, moments, addMonths(t, -12), addMonths(t, 13))
-  }, [dates, moments, dayKey])
-
-  // Cada nodo entra al hacerse visible; al abrir, la línea se centra en "hoy".
-  useEffect(() => {
-    const root = list.current
-    if (!root) return
-    const io = new IntersectionObserver(
-      (entries) => entries.forEach((en) => en.isIntersecting && (en.target.classList.add('in'), io.unobserve(en.target))),
-      { rootMargin: '0px 0px -8% 0px' },
-    )
-    root.querySelectorAll('.tl-node').forEach((n) => io.observe(n))
-    todayRef.current?.scrollIntoView({ block: 'center' })
-    return () => io.disconnect()
-  }, [events])
-
-  if (!events.length) return <Empty icon={<IconTimeline />} text="Aquí aparecerán sus fechas y recuerdos, del pasado al futuro." />
-
-  const items: ({ t: 'month'; label: string; key: string } | { t: 'today'; key: string } | { t: 'ev'; e: Ev; key: string })[] = []
-  let lastMonth = ''
-  let placedToday = false
-  for (const e of events) {
-    if (!placedToday && e.on >= today) {
-      items.push({ t: 'today', key: 'today' })
-      placedToday = true
-    }
-    const ym = `${e.on.getFullYear()}-${e.on.getMonth()}`
-    if (ym !== lastMonth) {
-      items.push({ t: 'month', label: fmtMonthYear(e.on), key: `m-${ym}` })
-      lastMonth = ym
-    }
-    items.push({ t: 'ev', e, key: e.key })
-  }
-  if (!placedToday) items.push({ t: 'today', key: 'today' })
-
-  return (
-    <div className="tl" ref={list}>
-      {items.map((it) =>
-        it.t === 'month' ? (
-          <h3 key={it.key} className="tl-month">
-            {it.label}
-          </h3>
-        ) : it.t === 'today' ? (
-          <div key={it.key} ref={todayRef} className="tl-today">
-            <span>Hoy</span>
-          </div>
-        ) : (
-          <TlNode key={it.key} e={it.e} photos={byOwner.get(ownerOf(it.e)) ?? []} onOpen={() => onOpen(it.e)} />
-        ),
-      )}
-    </div>
-  )
-}
-
-function TlNode({ e, photos, onOpen }: { e: Ev; photos: Photo[]; onOpen: () => void }) {
-  const d = daysBetween(startOfToday(), e.on)
-  const future = d > 0
-  return (
-    <button className={`tl-node tone-${e.tone}${future ? ' future' : ''}`} onClick={onOpen}>
-      <span className="tl-dot" />
-      <span className="tl-card">
-        <span className="tl-date">
-          {e.on.getDate()} {fmtMonth(e.on)} · {future ? `en ${d} ${d === 1 ? 'día' : 'días'}` : d === 0 ? 'hoy' : fmtWeekday(e.on).toLowerCase()}
-        </span>
-        <strong>{e.title}</strong>
-        <span className="tl-sub">{e.sub}</span>
-        {photos.length > 0 && (
-          <span className="tl-pics">
-            {photos.slice(0, 3).map((p) => (
-              <img key={p.id} src={photoUrl(p.id, 'thumb')} alt="" loading="lazy" />
-            ))}
-            {photos.length > 3 && <span>+{photos.length - 3}</span>}
-          </span>
-        )}
-        {!future && photos.length === 0 && (
-          <span className="tl-add">
-            <IconCamera /> Agregar fotos
-          </span>
-        )}
-      </span>
-    </button>
   )
 }

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { COUPLE } from '../../couple.config'
 import { AccountSheet } from '../components/Account'
+import { MoreButton } from '../components/MoreMenu'
 import { DateSheet, blankDate } from '../components/DateSheet'
 import { LoveNoteCard, LoveNoteSheet } from '../components/LoveNote'
 import { MomentSheet } from '../components/MomentSheet'
@@ -166,17 +167,20 @@ export function Home() {
   return (
     <div className="home">
       <header className="home-head">
-        <div>
+        <div className="home-hello">
           <p className="hello-sub">{todayLabel()}</p>
           <h1 className="title big">{me ? `Hola, ${PEOPLE[me.user]}` : COUPLE.appName}</h1>
         </div>
-        {together && (
-          <Link to="/calendario?v=linea" className="together-pill" aria-label={`${together.days} días juntos`}>
-            <IconHeart />
-            <b>{togetherDays.toLocaleString('es')}</b>
-            <span>días</span>
-          </Link>
-        )}
+        <div className="home-actions">
+          {together && (
+            <Link to="/nosotros?v=historia" className="together-pill" aria-label={`${together.days} días juntos`}>
+              <IconHeart />
+              <b>{togetherDays.toLocaleString('es')}</b>
+              <span>días</span>
+            </Link>
+          )}
+          <MoreButton />
+        </div>
       </header>
 
       {unread && <LoveNoteCard note={unread} />}
@@ -205,10 +209,10 @@ export function Home() {
           {upcoming.map((o, i) => (
             <HeroCard key={o.item.id} first={i === 0} days={o.days} title={o.item.title} sub={[yearsLabel(o), fmtLong(o.on)].filter(Boolean).join(' · ')} onClick={() => setOpen({ date: o.item })} />
           ))}
-          <Link to="/calendario" className="hero-card more" role="listitem">
+          <Link to="/nosotros" className="hero-card more" role="listitem">
             <IconCalendar />
             <strong>Ver calendario</strong>
-            <small>Mes, línea de tiempo y fotos</small>
+            <small>Próximas fechas y el mes completo</small>
           </Link>
         </div>
       ) : (
@@ -330,7 +334,7 @@ export function Home() {
             <b>{month.places}</b>
             <span>{month.places === 1 ? 'lugar' : 'lugares'}</span>
           </Link>
-          <Link to="/historia" className="stat-tile">
+          <Link to="/nosotros?v=historia" className="stat-tile">
             <b>{month.moments}</b>
             <span>{month.moments === 1 ? 'recuerdo' : 'recuerdos'}</span>
           </Link>

@@ -1,21 +1,17 @@
+import { Star as StarIcon } from 'lucide-react'
 import { useState, type KeyboardEvent } from 'react'
 
-const STAR = 'M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z'
-
+/** Estrella de lucide; la parte rellena se recorta por ancho (admite medias y decimales). */
 function Star({ fill }: { fill: number }) {
-  // fill: 0 a 1 (porción rellena de la estrella)
-  const id = `clip-${Math.round(fill * 100)}`
   return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <defs>
-        <clipPath id={id}>
-          {/* la estrella ocupa de x=2.5 a x=21.5 */}
-          <rect x="0" y="0" width={2.5 + 19 * fill} height="24" />
-        </clipPath>
-      </defs>
-      <path d={STAR} className="star-empty" />
-      {fill > 0 && <path d={STAR} className="star-full" clipPath={`url(#${id})`} />}
-    </svg>
+    <span className="star-glyph" aria-hidden="true">
+      <StarIcon className="star-empty" strokeWidth={0} fill="currentColor" />
+      {fill > 0 && (
+        <span className="star-clip" style={{ width: `${fill * 100}%` }}>
+          <StarIcon className="star-full" strokeWidth={0} fill="currentColor" />
+        </span>
+      )}
+    </span>
   )
 }
 

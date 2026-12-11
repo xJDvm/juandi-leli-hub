@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { IconBack } from './icons'
 import { dismissToast, useStore } from '../lib/store'
@@ -57,5 +58,18 @@ export function Toast() {
         </button>
       )}
     </div>
+  )
+}
+
+/**
+ * Botón flotante para crear. Va en un portal: si quedara dentro de un contenedor animado
+ * (las páginas entran con transform), "position: fixed" se movería con él.
+ */
+export function Fab({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
+  return createPortal(
+    <button className="fab" onClick={onClick} aria-label={label}>
+      {children}
+    </button>,
+    document.body,
   )
 }
