@@ -1,0 +1,47 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Cloudflare
+.wrangler
+.dev.vars
+
+# ── Private to your deployment — never commit ─────────────────────────────
+# Secrets (Worker secrets are set with `wrangler secret put`; these are for local dev only)
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Your instance: real names and your Cloudflare resource ids.
+# Committed templates: couple.config.example.ts and wrangler.example.jsonc (`npm run setup` copies them).
+couple.config.ts
+wrangler.jsonc
+
+# Personal backups / data exports
+private/

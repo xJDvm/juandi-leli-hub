@@ -1,0 +1,10 @@
+# Local secrets for `npm run worker:dev`. Copy to .dev.vars (git-ignored) — `npm run setup` does it.
+# NEVER commit .dev.vars. In production these are Worker secrets: `npx wrangler secret put <NAME>`.
+
+# Optional. Better poster search in Spanish (without it the app falls back to Wikipedia).
+# themoviedb.org → Settings → API → "API Read Access Token"
+TMDB_TOKEN=
+
+# Optional. Only needed to try push notifications locally: `npm run gen-vapid`.
+# The matching public key goes in wrangler.jsonc (vars.VAPID_PUBLIC).
+VAPID_PRIVATE_JWK=

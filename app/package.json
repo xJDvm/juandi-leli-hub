@@ -1,0 +1,42 @@
+{
+  "name": "couple-hub",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "predev": "node scripts/setup.mjs",
+    "dev": "vite",
+    "prebuild": "node scripts/setup.mjs",
+    "build": "tsc -b && tsc -p worker && vite build",
+    "lint": "oxlint",
+    "preview": "vite preview",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local",
+    "db:migrate": "wrangler d1 migrations apply DB --remote",
+    "deploy": "npm run build && wrangler deploy",
+    "set-password": "node scripts/set-password.mjs",
+    "gen-vapid": "node scripts/gen-vapid.mjs",
+    "worker:dev": "npm run build && wrangler dev"
+  },
+  "dependencies": {
+    "@simplewebauthn/browser": "^14.2.0",
+    "@simplewebauthn/server": "^14.2.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.7"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261207.1",
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "oxlint": "^1.94.0",
+    "typescript": "~7.0.2",
+    "vite": "^8.4.0",
+    "vite-plugin-pwa": "^2.0.0",
+    "wrangler": "^4.172.0"
+  },
+  "description": "A private PWA for two: shared movies, places, dates, list, memories, gifts and expenses. React + Cloudflare Workers + D1 + R2.",
+  "license": "MIT"
+}

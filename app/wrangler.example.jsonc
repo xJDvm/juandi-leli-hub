@@ -1,0 +1,39 @@
+{
+  // Copy to wrangler.jsonc (git-ignored) and fill in your own values — `npm run setup` does the copy.
+  // Resources to create first (see README):
+  //   npx wrangler d1 create couple-hub          → paste the database_id below
+  //   npx wrangler r2 bucket create couple-hub-photos
+  //   npm run gen-vapid                          → paste the PUBLIC key below, store the private one as a secret
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "couple-hub",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
+  "dev": { "port": 8788 },
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    // Routes like /movies are served by index.html; /api/* always reaches the Worker.
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "couple-hub",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // Photos (private: only served through /api/photos, which requires a session).
+  "r2_buckets": [{ "binding": "PHOTOS", "bucket_name": "couple-hub-photos" }],
+  // Daily reminders for special dates. 13:00 UTC = 8:00 in Colombia; adjust to your timezone
+  // (and COUPLE.utcOffsetHours in couple.config.ts).
+  "triggers": { "crons": ["0 13 * * *"] },
+  "vars": {
+    // Public VAPID key for push notifications (the private one is the secret VAPID_PRIVATE_JWK).
+    "VAPID_PUBLIC": "",
+    // Contact the push services can use to reach you (required by the VAPID standard).
+    "VAPID_SUBJECT": "mailto:you@example.com"
+  }
+}
