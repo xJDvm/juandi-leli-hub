@@ -64,6 +64,21 @@ npm run set-password -- juandi             # hidden prompt; only the hash reache
 npm run set-password -- leli
 ```
 
+## CI/CD (GitHub Actions)
+
+`.github/workflows/ci.yml` runs lint + typecheck + build on every push and pull request. The `deploy` job runs only on pushes to `main`, only when the repository variable `CF_WORKER_NAME` exists (so forks stay inert), and waits for manual approval on the `production` environment. It restores nothing from the repo that is personal: `scripts/render-config.mjs` generates `couple.config.ts` and `wrangler.ci.jsonc` from variables.
+
+| Where | Name | What |
+|---|---|---|
+| Environment `production` → **Secret** | `CLOUDFLARE_API_TOKEN` | Token with Workers Scripts:Edit, D1:Edit, Workers R2 Storage:Edit, Account Settings:Read. One token per project, so each can be revoked alone |
+| Repository → **Variables** | `CLOUDFLARE_ACCOUNT_ID` | Your account id (not secret) |
+| | `CF_WORKER_NAME`, `CF_D1_NAME`, `CF_D1_ID`, `CF_R2_BUCKET` | Your Cloudflare resources |
+| | `CF_VAPID_PUBLIC`, `CF_VAPID_SUBJECT` | Public push key and contact |
+| | `COUPLE_APP_NAME`, `COUPLE_SHORT_NAME`, `COUPLE_DESCRIPTION`, `COUPLE_PERSON1`, `COUPLE_PERSON2`, `COUPLE_MONEY_LOCALE`, `COUPLE_UTC_OFFSET` | Contents of `couple.config.ts` |
+| | `PUBLIC_URL` (optional) | Enables a smoke test after deploy |
+
+Runtime secrets (`VAPID_PRIVATE_JWK`, `TMDB_TOKEN`) stay only in Cloudflare (`wrangler secret put`); the pipeline never touches them. The deploy prints a D1 time-travel bookmark before applying migrations (no backups are uploaded as artifacts, since the repo is public). Set the token with `gh secret set CLOUDFLARE_API_TOKEN --env production` (it prompts for the value) and the rest with `gh variable set NAME`.
+
 ## Make it yours
 
 Everything personal is in two git‑ignored files created by `npm run setup`:

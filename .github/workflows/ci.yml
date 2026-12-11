@@ -1,0 +1,85 @@
+name: CI / Deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: app
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      # `npm run build` = setup (example configs) + tsc -b + tsc -p worker + vite build
+      - run: npm run build
+
+  deploy:
+    needs: test
+    # Only on pushes to main, and only once the repository variables exist (so forks stay inert).
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.CF_WORKER_NAME != ''
+    runs-on: ubuntu-latest
+    # Manual approval + CLOUDFLARE_API_TOKEN live on this environment.
+    environment: production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      COUPLE_APP_NAME: ${{ vars.COUPLE_APP_NAME }}
+      COUPLE_SHORT_NAME: ${{ vars.COUPLE_SHORT_NAME }}
+      COUPLE_DESCRIPTION: ${{ vars.COUPLE_DESCRIPTION }}
+      COUPLE_PERSON1: ${{ vars.COUPLE_PERSON1 }}
+      COUPLE_PERSON2: ${{ vars.COUPLE_PERSON2 }}
+      COUPLE_MONEY_LOCALE: ${{ vars.COUPLE_MONEY_LOCALE }}
+      COUPLE_UTC_OFFSET: ${{ vars.COUPLE_UTC_OFFSET }}
+      CF_WORKER_NAME: ${{ vars.CF_WORKER_NAME }}
+      CF_D1_NAME: ${{ vars.CF_D1_NAME }}
+      CF_D1_ID: ${{ vars.CF_D1_ID }}
+      CF_R2_BUCKET: ${{ vars.CF_R2_BUCKET }}
+      CF_VAPID_PUBLIC: ${{ vars.CF_VAPID_PUBLIC }}
+      CF_VAPID_SUBJECT: ${{ vars.CF_VAPID_SUBJECT }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - name: Render instance config from variables
+        run: node scripts/render-config.mjs
+      - run: npm run build
+      # Prints a restore bookmark in the log. Do NOT upload backups as artifacts: the repo is public.
+      - name: D1 restore point
+        run: npx wrangler d1 time-travel info "$CF_D1_NAME" -c wrangler.ci.jsonc
+      - name: Apply D1 migrations
+        run: npx wrangler d1 migrations apply DB --remote -c wrangler.ci.jsonc
+      - name: Deploy Worker
+        run: npx wrangler deploy -c wrangler.ci.jsonc
+      - name: Smoke test
+        if: vars.PUBLIC_URL != ''
+        env:
+          PUBLIC_URL: ${{ vars.PUBLIC_URL }}
+        run: |
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$PUBLIC_URL/")" = 200
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$PUBLIC_URL/api/me")" = 401
