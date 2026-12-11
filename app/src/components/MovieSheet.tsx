@@ -7,8 +7,8 @@ import { Stars } from './StarRating'
 import { PosterSearch } from './PosterSearch'
 import { currentUser, deleteMovie, newMovie, saveMovie } from '../lib/store'
 import { tmdbAvailable } from '../lib/tmdb'
-import { fmtScore, formatDate, today } from '../lib/format'
-import { PEOPLE, PLACES, STATUS_LABEL, type Movie, type MovieStatus, type Person, type SeenBefore } from '../lib/types'
+import { daysAgo, fmtScore, formatDate, today } from '../lib/format'
+import { PEOPLE, STATUS_LABEL, WATCH_PLACES, isWatchPlace, placeLabel, type Movie, type MovieStatus, type Person, type SeenBefore } from '../lib/types'
 
 type Mode = 'view' | 'edit' | 'rate'
 
@@ -38,17 +38,97 @@ function ScoreRow({ name, value }: { name: string; value: number | null }) {
   )
 }
 
+/** Cuándo la vieron: Hoy y Ayer a un toque; "Otro día" abre el calendario. */
+export function WhenField({ value, onChange }: { value: string | null; onChange: (v: string | null) => void }) {
+  const t = today()
+  const y = daysAgo(1)
+  const [other, setOther] = useState(!!value && value !== t && value !== y)
+  return (
+    <div className="field">
+      <span>Cuándo la vimos</span>
+      <div className="chips">
+        <button type="button" className={`chip ${!other && value === t ? 'on' : ''}`} onClick={() => (setOther(false), onChange(t))}>
+          Hoy
+        </button>
+        <button type="button" className={`chip ${!other && value === y ? 'on' : ''}`} onClick={() => (setOther(false), onChange(y))}>
+          Ayer
+        </button>
+        <button type="button" className={`chip ${other ? 'on' : ''}`} onClick={() => setOther(true)}>
+          Otro día
+        </button>
+      </div>
+      {other && (
+        <input className="input reveal" type="date" max={t} value={value ?? ''} onChange={(e) => onChange(e.target.value || null)} />
+      )}
+    </div>
+  )
+}
+
+/** Dónde: Cine, casa de cada uno u "Otro" con texto libre. */
+export function WhereField({ value, onChange }: { value: string | null; onChange: (v: string | null) => void }) {
+  const [other, setOther] = useState(!!value && !isWatchPlace(value))
+  return (
+    <div className="field">
+      <span>Dónde</span>
+      <div className="chips">
+        {WATCH_PLACES.map((p) => (
+          <button
+            type="button"
+            key={p.id}
+            className={`chip ${!other && value === p.id ? 'on' : ''}`}
+            onClick={() => {
+              setOther(false)
+              onChange(value === p.id ? null : p.id)
+            }}
+          >
+            {p.label}
+          </button>
+        ))}
+        <button
+          type="button"
+          className={`chip ${other ? 'on' : ''}`}
+          onClick={() => {
+            setOther(true)
+            if (isWatchPlace(value)) onChange(null)
+          }}
+        >
+          Otro
+        </button>
+      </div>
+      {other && (
+        <input
+          className="input reveal"
+          value={value ?? ''}
+          placeholder="Ej: donde los papás, avión…"
+          onChange={(e) => onChange(e.target.value || null)}
+          autoFocus
+        />
+      )}
+    </div>
+  )
+}
+
 /**
  * Ficha de película. Se abre en lectura; "Ya la vimos" lleva a un paso corto (fecha, lugar y
  * notas) y "Editar" al formulario completo. Para agregar basta el título.
  */
-export function MovieSheet({ movie, onClose }: { movie: Movie | null; onClose: () => void }) {
+export function MovieSheet({
+  movie,
+  onClose,
+  initialStatus = 'por_ver',
+}: {
+  movie: Movie | null
+  onClose: () => void
+  /** Al crear: desde "Vistas" la película nace vista (con cuándo, dónde y notas). */
+  initialStatus?: MovieStatus
+}) {
   const isNew = movie === null
   const [mode, setMode] = useState<Mode>(isNew ? 'edit' : 'view')
   const [m, setM] = useState<Movie>(() => {
     if (movie) return movie
     const me = currentUser()
-    return newMovie({ title: '', recommendedBy: me ? [me] : [] })
+    const seen = initialStatus === 'vista'
+    return newMovie({ title: '', recommendedBy: me ? [me] : [], status: initialStatus, watchedOn: seen ? today() : null })
   })
   const [searching, setSearching] = useState(isNew && tmdbAvailable())
   const [fullText, setFullText] = useState(false)
@@ -103,7 +183,7 @@ export function MovieSheet({ movie, onClose }: { movie: Movie | null; onClose: (
             {(m.watchedOn || m.place) && (
               <div className="meta-line">
                 {m.watchedOn && <span>{formatDate(m.watchedOn)}</span>}
-                {m.place && <span>{m.place}</span>}
+                {m.place && <span>{placeLabel(m.place)}</span>}
               </div>
             )}
           </>
@@ -141,22 +221,8 @@ export function MovieSheet({ movie, onClose }: { movie: Movie | null; onClose: (
   if (mode === 'rate') {
     return (
       <Sheet title="¿Qué tal estuvo?" onClose={onClose} closeRef={closeRef}>
-        <div>
-          <label className="field">
-            <span>Cuándo</span>
-            <input className="input" type="date" value={m.watchedOn ?? ''} onChange={(e) => up({ watchedOn: e.target.value || null })} />
-          </label>
-          <div className="field">
-            <span>Dónde</span>
-            <div className="chips">
-              {PLACES.map((p) => (
-                <button type="button" key={p} className={`chip ${m.place === p ? 'on' : ''}`} onClick={() => up({ place: m.place === p ? null : p })}>
-                  {p}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
+        <WhenField value={m.watchedOn} onChange={(v) => up({ watchedOn: v })} />
+        <WhereField value={m.place} onChange={(v) => up({ place: v })} />
         <StarInput label={PEOPLE.juandi} value={m.ratingJuandi} onChange={(v) => up({ ratingJuandi: v })} />
         <StarInput label={PEOPLE.leli} value={m.ratingLeli} onChange={(v) => up({ ratingLeli: v })} />
         <div className="sheet-actions">
@@ -170,7 +236,7 @@ export function MovieSheet({ movie, onClose }: { movie: Movie | null; onClose: (
 
   // ---------- Agregar / editar ----------
   return (
-    <Sheet title={isNew ? 'Nueva película' : 'Editar'} onClose={onClose} closeRef={closeRef}>
+    <Sheet title={isNew ? (m.status === 'vista' ? 'Película que vimos' : 'Para ver') : 'Editar'} onClose={onClose} closeRef={closeRef}>
       <label className="field">
         <span>Título</span>
         <input
@@ -210,29 +276,22 @@ export function MovieSheet({ movie, onClose }: { movie: Movie | null; onClose: (
         </button>
       )}
 
-      {!isNew && m.status === 'vista' && (
-        <>
-          <div className="row2">
-            <label className="field">
-              <span>Cuándo</span>
-              <input className="input" type="date" value={m.watchedOn ?? ''} onChange={(e) => up({ watchedOn: e.target.value || null })} />
-            </label>
-            <label className="field">
-              <span>Dónde</span>
-              <input className="input" list="places" value={m.place ?? ''} placeholder="Cine, casa…" onChange={(e) => up({ place: e.target.value })} />
-              <datalist id="places">
-                {PLACES.map((p) => (
-                  <option key={p} value={p} />
-                ))}
-              </datalist>
-            </label>
-          </div>
+      {m.status === 'vista' && (
+        <div className="reveal">
+          <WhenField value={m.watchedOn} onChange={(v) => up({ watchedOn: v })} />
+          <WhereField value={m.place} onChange={(v) => up({ place: v })} />
           <StarInput label={PEOPLE.juandi} value={m.ratingJuandi} onChange={(v) => up({ ratingJuandi: v })} />
           <StarInput label={PEOPLE.leli} value={m.ratingLeli} onChange={(v) => up({ ratingLeli: v })} />
-        </>
+          {isNew && (
+            <label className="field">
+              <span>Notas</span>
+              <textarea className="input" value={m.notes ?? ''} placeholder="Lo que pensamos, qué comimos…" onChange={(e) => up({ notes: e.target.value })} />
+            </label>
+          )}
+        </div>
       )}
 
-      <details className="more" open={!isNew}>
+      <details className="more" open={!isNew && m.status !== 'vista'}>
         <summary>Más detalles</summary>
         <div className="field">
           <span>Estado</span>
@@ -269,15 +328,17 @@ export function MovieSheet({ movie, onClose }: { movie: Movie | null; onClose: (
             ))}
           </div>
         </div>
-        <label className="field">
-          <span>Notas</span>
-          <textarea className="input" value={m.notes ?? ''} placeholder="Lo que pensamos, qué comimos…" onChange={(e) => up({ notes: e.target.value })} />
-        </label>
+        {!(isNew && m.status === 'vista') && (
+          <label className="field">
+            <span>Notas</span>
+            <textarea className="input" value={m.notes ?? ''} placeholder="Lo que pensamos, qué comimos…" onChange={(e) => up({ notes: e.target.value })} />
+          </label>
+        )}
       </details>
 
       <div className="sheet-actions">
         <button type="button" className="btn block" onClick={() => commit(m)} disabled={!m.title.trim()}>
-          {isNew ? 'Agregar' : 'Guardar'}
+          {isNew ? (m.status === 'vista' ? 'Guardar película vista' : 'Agregar a por ver') : 'Guardar'}
         </button>
         {!isNew && (
           <div className="links">

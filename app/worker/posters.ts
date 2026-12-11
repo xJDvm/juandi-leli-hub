@@ -25,23 +25,114 @@ const norm = (s: string) =>
     .replace(/[^a-z0-9]+/g, ' ')
     .trim()
 
-async function tmdb(token: string, q: string): Promise<PosterResult[]> {
-  const url = new URL('https://api.themoviedb.org/3/search/movie')
-  url.searchParams.set('query', q)
-  url.searchParams.set('language', 'es-MX')
-  url.searchParams.set('include_adult', 'false')
+interface TmdbMovie {
+  id: number
+  title: string
+  original_title?: string
+  release_date?: string
+  overview?: string
+  poster_path?: string | null
+  popularity?: number
+}
+
+const toResult = (r: TmdbMovie): PosterResult => ({
+  tmdbId: r.id,
+  title: r.title,
+  year: r.release_date ? Number(r.release_date.slice(0, 4)) : null,
+  overview: r.overview || null,
+  posterUrl: r.poster_path ? `https://image.tmdb.org/t/p/w500${r.poster_path}` : null,
+})
+
+async function tmdbGet<T>(token: string, path: string, params: Record<string, string>): Promise<T> {
+  const url = new URL(`https://api.themoviedb.org/3/${path}`)
+  for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v)
   const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } })
   if (!res.ok) throw new Error(`TMDB ${res.status}`)
-  const data = (await res.json()) as {
-    results: { id: number; title: string; release_date?: string; overview?: string; poster_path?: string | null }[]
+  return (await res.json()) as T
+}
+
+const tmdbSearch = (token: string, q: string, language: string) =>
+  tmdbGet<{ results: TmdbMovie[] }>(token, 'search/movie', { query: q, language, include_adult: 'false' }).then((d) => d.results)
+
+/**
+ * TMDB solo busca por el título oficial de cada idioma, así que una película conocida en
+ * Latinoamérica con otro nombre ("La sospecha" = Prisoners) o un error de tipeo ("Prisioners")
+ * no aparecen. Por eso, además de buscar en español y en inglés:
+ *  1. Wikipedia en español, búsqueda de texto completo: los artículos mencionan los títulos de
+ *     cada país. De cada artículo se toma su ficha de Wikidata y de ahí el id de TMDB (P4947).
+ *  2. Si nada coincide, la corrección ortográfica de Wikipedia ("¿quisiste decir…?") y se repite.
+ */
+async function tmdb(token: string, q: string, contact?: string, retry = true): Promise<PosterResult[]> {
+  const want = norm(q)
+  const [es, en, wikiIds] = await Promise.all([
+    tmdbSearch(token, q, 'es-MX'),
+    tmdbSearch(token, q, 'en-US'),
+    q.length >= 4 ? tmdbIdsFromWikipedia(q, contact).catch(() => [] as number[]) : Promise.resolve([] as number[]),
+  ])
+
+  // Nada en TMDB: casi siempre es un error de tipeo. Se corrige antes de mirar Wikipedia.
+  if (retry && es.length === 0 && en.length === 0) {
+    const fixed = await spellSuggestion(q, contact).catch(() => null)
+    if (fixed && norm(fixed) !== want) return tmdb(token, fixed, contact, false)
   }
-  return data.results.slice(0, 6).map((r) => ({
-    tmdbId: r.id,
-    title: r.title,
-    year: r.release_date ? Number(r.release_date.slice(0, 4)) : null,
-    overview: r.overview || null,
-    posterUrl: r.poster_path ? `https://image.tmdb.org/t/p/w500${r.poster_path}` : null,
-  }))
+
+  // Fusiona por id conservando los datos en español; el mejor puesto de cualquier lista manda.
+  const byId = new Map<number, { r: TmdbMovie; rank: number }>()
+  es.forEach((r, i) => byId.set(r.id, { r, rank: i }))
+  en.forEach((r, i) => {
+    const cur = byId.get(r.id)
+    if (!cur) byId.set(r.id, { r, rank: i + 0.5 })
+    else cur.rank = Math.min(cur.rank, i)
+  })
+
+  // Las que encontró Wikipedia y TMDB no: se piden en español y entran justo después de las coincidencias exactas.
+  const missing = wikiIds.filter((id) => !byId.has(id)).slice(0, 4)
+  const extra = await Promise.all(missing.map((id) => tmdbGet<TmdbMovie>(token, `movie/${id}`, { language: 'es-MX' }).catch(() => null)))
+  extra.forEach((r, i) => r && byId.set(r.id, { r, rank: 0.75 + i * 0.1 }))
+  for (const id of wikiIds) {
+    const cur = byId.get(id)
+    if (cur) cur.rank = Math.min(cur.rank, 0.75)
+  }
+
+  // Primero los títulos idénticos (en español o el original), los más conocidos antes; luego el orden de TMDB.
+  const exact = (r: TmdbMovie) => norm(r.title) === want || norm(r.original_title ?? '') === want
+  return [...byId.values()]
+    .sort((a, b) => {
+      const ea = exact(a.r), eb = exact(b.r)
+      if (ea !== eb) return ea ? -1 : 1
+      if (ea) return (b.r.popularity ?? 0) - (a.r.popularity ?? 0)
+      return a.rank - b.rank
+    })
+    .slice(0, 8)
+    .map(({ r }) => toResult(r))
+}
+
+/** Wikipedia en español → Wikidata → id de TMDB (P4947) de las películas que mencionan el título. */
+async function tmdbIdsFromWikipedia(q: string, contact?: string): Promise<number[]> {
+  const search = (await wikiApi(
+    'es',
+    { action: 'query', generator: 'search', gsrsearch: `"${q.replace(/"/g, '')}" película`, gsrlimit: '6', prop: 'pageprops', ppprop: 'wikibase_item' },
+    contact,
+  )) as { query?: { pages?: { index?: number; pageprops?: { wikibase_item?: string } }[] } }
+  const qids = (search.query?.pages ?? [])
+    .sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
+    .map((p) => p.pageprops?.wikibase_item)
+    .filter((x): x is string => !!x)
+  if (!qids.length) return []
+  const url = `https://www.wikidata.org/w/api.php?${new URLSearchParams({ action: 'wbgetentities', ids: qids.join('|'), props: 'claims', format: 'json' })}`
+  const data = (await (await fetch(url, { headers: ua(contact) })).json()) as {
+    entities?: Record<string, { claims?: { P4947?: { mainsnak?: { datavalue?: { value?: string } } }[] } }>
+  }
+  return qids.map((id) => Number(data.entities?.[id]?.claims?.P4947?.[0]?.mainsnak?.datavalue?.value)).filter((n) => Number.isFinite(n) && n > 0)
+}
+
+/** "Prisioners" → "Prisoners", con el corrector de búsqueda de Wikipedia en inglés. */
+async function spellSuggestion(q: string, contact?: string): Promise<string | null> {
+  const r = (await wikiApi('en', { action: 'query', list: 'search', srsearch: `${q} film`, srlimit: '1', srinfo: 'suggestion' }, contact)) as {
+    query?: { searchinfo?: { suggestion?: string } }
+  }
+  const s = r.query?.searchinfo?.suggestion
+  return s ? s.replace(/\s*film$/i, '').trim() || null : null
 }
 
 interface WikiPage {
@@ -117,11 +208,11 @@ async function wikipedia(q: string, contact?: string): Promise<PosterResult[]> {
 export async function searchPosters(token: string | undefined, query: string, contact?: string): Promise<{ results: PosterResult[]; source: 'tmdb' | 'wikipedia' }> {
   const q = query.trim().slice(0, 100)
   const source = token ? 'tmdb' : 'wikipedia'
-  const key = new Request(`https://posters.cache/${source}/${encodeURIComponent(norm(q))}`)
+  const key = new Request(`https://posters.cache/v2/${source}/${encodeURIComponent(norm(q))}`)
   const cache = caches.default
   const hit = await cache.match(key)
   if (hit) return { results: (await hit.json()) as PosterResult[], source }
-  const results = token ? await tmdb(token, q) : await wikipedia(q, contact)
+  const results = token ? await tmdb(token, q, contact) : await wikipedia(q, contact)
   await cache.put(key, new Response(JSON.stringify(results), { headers: { 'cache-control': 'public, max-age=2592000', 'content-type': 'application/json' } }))
   return { results, source }
 }

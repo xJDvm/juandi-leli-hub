@@ -3,7 +3,7 @@
  * CI only: builds the two git-ignored instance files from environment variables, so a deploy
  * pipeline needs no personal file in the repository.
  *
- *   couple.config.ts   ← COUPLE_* variables (names, locale, timezone)
+ *   couple.config.ts   ← COUPLE_* variables (names, timezone)
  *   wrangler.ci.jsonc  ← CF_* variables (Worker name, D1, R2, VAPID public key + contact)
  *
  * Values are validated and never printed. Missing required variables abort the run.
@@ -37,7 +37,6 @@ const couple = {
   description: env('COUPLE_DESCRIPTION', text),
   juandi: env('COUPLE_PERSON1', text),
   leli: env('COUPLE_PERSON2', text),
-  moneyLocale: env('COUPLE_MONEY_LOCALE', /^[a-z]{2,3}(-[A-Z]{2})?$/),
   utcOffsetHours: Number(env('COUPLE_UTC_OFFSET', /^-?\d{1,2}(\.\d)?$/)),
 }
 writeFileSync(
@@ -50,7 +49,6 @@ export const COUPLE = ${JSON.stringify(
       shortName: couple.shortName,
       description: couple.description,
       people: { juandi: couple.juandi, leli: couple.leli },
-      moneyLocale: couple.moneyLocale,
       utcOffsetHours: couple.utcOffsetHours,
     },
     null,

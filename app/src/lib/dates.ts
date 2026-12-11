@@ -128,3 +128,36 @@ export function downloadIcs(item: SpecialDate) {
 const fullFmt = new Intl.DateTimeFormat('es', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
 export const fmtFull = (d: Date) => cap(fullFmt.format(d))
 export const parseDate = parse
+
+// ---------- Calendario ----------
+export const toIso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+export const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)
+export const addMonths = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth() + n, 1)
+
+/** Todas las veces que cae una fecha entre `from` y `to` (incluidos). */
+export function occurrencesIn(item: SpecialDate, from: Date, to: Date): Date[] {
+  const original = parse(item.date)
+  if (!item.repeats) return original >= from && original <= to ? [original] : []
+  const out: Date[] = []
+  for (let y = from.getFullYear(); y <= to.getFullYear(); y++) {
+    const d = inYear(item.date, y)
+    if (d >= original && d >= from && d <= to) out.push(d)
+  }
+  return out
+}
+
+/** Años que se cumplen en una ocurrencia concreta. */
+export function yearsAt(item: SpecialDate, on: Date): number | null {
+  if (!item.repeats) return null
+  const y = on.getFullYear() - parse(item.date).getFullYear()
+  return y > 0 ? y : null
+}
+
+const monthLongFmt = new Intl.DateTimeFormat('es', { month: 'long', year: 'numeric' })
+export const fmtMonthYear = (d: Date) => cap(monthLongFmt.format(d))
+export const WEEKDAYS = ['L', 'M', 'X', 'J', 'V', 'S', 'D']
+
+/** El próximo sábado (hoy si ya es sábado): atajo para planes de fin de semana. */
+export function nextSaturday(today = startOfToday()): Date {
+  return addDays(today, (6 - today.getDay() + 7) % 7)
+}

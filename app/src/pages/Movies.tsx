@@ -103,7 +103,9 @@ export function Movies() {
       )}
 
       {queue && <PosterQueue movies={noPoster} onClose={() => setQueue(false)} />}
-      {open && <MovieSheet key={open === 'new' ? 'new' : open.id} movie={open === 'new' ? null : open} onClose={() => setOpen(null)} />}
+      {open && (
+        <MovieSheet key={open === 'new' ? 'new' : open.id} movie={open === 'new' ? null : open} initialStatus={tab} onClose={() => setOpen(null)} />
+      )}
     </>
   )
 }

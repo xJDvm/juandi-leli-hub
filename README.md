@@ -1,6 +1,6 @@
 # Couple Hub
 
-A private, installable web app (PWA) for two people: shared movies, places to visit, special dates, a decision wheel, a shared list, memories with photos, private gift ideas, shared expenses and small "thinking of you" notes — with push notifications.
+A private, installable web app (PWA) for two people: shared movies, places to visit, special dates, a decision wheel, a shared list, memories with photos, private gift ideas and small "thinking of you" notes — with push notifications.
 
 It runs entirely on the **Cloudflare free tier**: one Worker serves the React app and the API, data lives in D1, photos in R2. No servers, no third‑party backend.
 
@@ -13,7 +13,7 @@ It runs entirely on the **Cloudflare free tier**: one Worker serves the React ap
 - **Places** — restaurants, cafés, trips and walks to visit, rated once you go
 - **Special dates** — anniversaries, birthdays, plans; export to calendar (.ics); daily push reminders (cron)
 - **Decision wheel** — spin for anything ("what do we eat?")
-- **Shared list, memories timeline with photos, private gift ideas, shared expenses with balance**
+- **Shared list, memories timeline with photos, private gift ideas**
 - **Local‑first**: a copy lives on the phone, works offline and syncs through an outbox queue
 - **Auth without third parties**: one password per person (PBKDF2), then passkey / Face ID (WebAuthn), short sessions
 - **Web Push** implemented from scratch on WebCrypto (VAPID ES256 + aes128gcm), no dependencies
@@ -74,7 +74,7 @@ npm run set-password -- leli
 | Repository → **Variables** | `CLOUDFLARE_ACCOUNT_ID` | Your account id (not secret) |
 | | `CF_WORKER_NAME`, `CF_D1_NAME`, `CF_D1_ID`, `CF_R2_BUCKET` | Your Cloudflare resources |
 | | `CF_VAPID_PUBLIC`, `CF_VAPID_SUBJECT` | Public push key and contact |
-| | `COUPLE_APP_NAME`, `COUPLE_SHORT_NAME`, `COUPLE_DESCRIPTION`, `COUPLE_PERSON1`, `COUPLE_PERSON2`, `COUPLE_MONEY_LOCALE`, `COUPLE_UTC_OFFSET` | Contents of `couple.config.ts` |
+| | `COUPLE_APP_NAME`, `COUPLE_SHORT_NAME`, `COUPLE_DESCRIPTION`, `COUPLE_PERSON1`, `COUPLE_PERSON2`, `COUPLE_UTC_OFFSET` | Contents of `couple.config.ts` |
 | | `PUBLIC_URL` (optional) | Enables a smoke test after deploy |
 
 Runtime secrets (`VAPID_PRIVATE_JWK`, `TMDB_TOKEN`) stay only in Cloudflare (`wrangler secret put`); the pipeline never touches them. The deploy prints a D1 time-travel bookmark before applying migrations (no backups are uploaded as artifacts, since the repo is public). Set the token with `gh secret set CLOUDFLARE_API_TOKEN --env production` (it prompts for the value) and the rest with `gh variable set NAME`.
@@ -83,7 +83,7 @@ Runtime secrets (`VAPID_PRIVATE_JWK`, `TMDB_TOKEN`) stay only in Cloudflare (`wr
 
 Everything personal is in two git‑ignored files created by `npm run setup`:
 
-- `couple.config.ts` — app name, the two display names, money locale, timezone offset for reminders
+- `couple.config.ts` — app name, the two display names, timezone offset for reminders
 - `wrangler.jsonc` — your Cloudflare resource ids and public VAPID key
 
 The internal person ids are `juandi` and `leli`. Treat them as *slot 1* and *slot 2*: they are what the database stores, and only the display names from `couple.config.ts` are ever shown.

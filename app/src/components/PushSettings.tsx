@@ -53,7 +53,7 @@ export function PushSettings() {
           <label className="switch-row">
             <span>
               <strong>Lo que agrega el otro</strong>
-              <small>Películas, lugares, la lista, gastos, notas</small>
+              <small>Películas, lugares, la lista, recuerdos, notas</small>
             </span>
             <input type="checkbox" role="switch" checked={prefs.added} onChange={() => toggle('added')} disabled={busy} />
           </label>

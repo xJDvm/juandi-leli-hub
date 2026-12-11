@@ -20,8 +20,6 @@ export const COUPLE = {
   description: 'Our space: plans, memories and decisions.',
   /** Display names. Slot `juandi` is person 1, slot `leli` is person 2. */
   people: { juandi: 'Sam', leli: 'Alex' } satisfies Record<PersonId, string>,
-  /** BCP-47 locale used to format money. */
-  moneyLocale: 'es-CO',
   /** Offset from UTC of your timezone, used by the daily reminder cron (Bogotá = -5, Madrid = +1). */
   utcOffsetHours: -5,
 }

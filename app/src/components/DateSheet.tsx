@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { PhotoStrip } from './Photos'
 import { Sheet } from './Sheet'
 import { IconCalendar } from './icons'
-import { countdown, downloadIcs, fmtFull, occurrence, yearsLabel } from '../lib/dates'
+import { addDays, countdown, downloadIcs, fmtFull, nextSaturday, occurrence, startOfToday, toIso, yearsLabel } from '../lib/dates'
 import { formatDateLong } from '../lib/format'
 import { deleteDate, saveDate } from '../lib/store'
 import { DATE_KIND_LABEL, type DateKind, type SpecialDate } from '../lib/types'
@@ -71,7 +71,7 @@ export function DateSheet({ item, isNew, onClose }: { item: SpecialDate; isNew: 
     <Sheet title={isNew ? 'Nueva fecha' : 'Editar fecha'} onClose={onClose} closeRef={closeRef}>
       <label className="field">
         <span>Nombre</span>
-        <input className="input" value={d.title} onChange={(e) => up({ title: e.target.value })} placeholder="Nuestro aniversario" autoFocus={isNew && !d.title} />
+        <input className="input" value={d.title} onChange={(e) => up({ title: e.target.value })} placeholder={d.kind === 'plan' ? 'Cena, concierto, viaje…' : d.kind === 'cumple' ? 'Cumple de…' : 'Nuestro aniversario'} autoFocus={isNew && !d.title} />
       </label>
       <div className="field">
         <span>Tipo</span>
@@ -87,6 +87,20 @@ export function DateSheet({ item, isNew, onClose }: { item: SpecialDate; isNew: 
         <span>{d.kind === 'cumple' ? 'Fecha de nacimiento' : d.repeats ? 'Desde cuándo' : 'Fecha'}</span>
         <input className="input" type="date" value={d.date} onChange={(e) => up({ date: e.target.value })} />
       </label>
+      {d.kind === 'plan' && (
+        <div className="chips quick-dates">
+          {[
+            ['Hoy', startOfToday()],
+            ['Mañana', addDays(startOfToday(), 1)],
+            ['Este sábado', nextSaturday()],
+            ['En una semana', addDays(startOfToday(), 7)],
+          ].map(([label, on]) => (
+            <button type="button" key={label as string} className={`chip ${d.date === toIso(on as Date) ? 'on' : ''}`} onClick={() => up({ date: toIso(on as Date) })}>
+              {label as string}
+            </button>
+          ))}
+        </div>
+      )}
       {d.kind === 'otro' && (
         <div className="field">
           <span>¿Se repite?</span>

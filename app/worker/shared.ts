@@ -1,11 +1,10 @@
 /**
  * Lo nuevo de "Nosotros": lista compartida, recuerdos, fotos (R2), ideas de regalo privadas,
- * gastos, notas "pensé en ti", suscripciones push y los recordatorios diarios (cron).
+ * notas "pensé en ti", suscripciones push y los recordatorios diarios (cron).
  *
  *   PUT/DELETE /api/list/:id       lista compartida
  *   PUT/DELETE /api/moments/:id    recuerdos (línea de tiempo)
  *   PUT/DELETE /api/gifts/:id      ideas de regalo (solo las ve y cambia quien las escribió)
- *   PUT/DELETE /api/expenses/:id   gastos
  *   PUT        /api/notes/:id      nota "pensé en ti" (crearla, o marcarla leída quien la recibe)
  *   POST       /api/photos/:id     multipart { owner, width, height, full, thumb }
  *   GET        /api/photos/:id/(full|thumb)
@@ -83,19 +82,6 @@ export const giftFromRow = (r: Row) => ({
   createdAt: r.created_at,
 })
 
-export const expenseFromRow = (r: Row) => ({
-  id: r.id,
-  title: r.title,
-  amount: r.amount,
-  paidBy: r.paid_by,
-  split: r.split,
-  kind: r.kind,
-  spentOn: r.spent_on,
-  notes: r.notes,
-  createdBy: r.created_by ?? null,
-  createdAt: r.created_at,
-})
-
 export const noteFromRow = (r: Row) => ({
   id: r.id,
   text: r.text,
@@ -112,19 +98,17 @@ export function sharedQueries(db: D1Database, user: string) {
     db.prepare('SELECT * FROM moments'),
     db.prepare('SELECT * FROM photos ORDER BY created_at'),
     db.prepare('SELECT * FROM gifts WHERE owner = ?1').bind(user),
-    db.prepare('SELECT * FROM expenses'),
     db.prepare('SELECT * FROM love_notes ORDER BY created_at DESC LIMIT 60'),
   ]
 }
 
 export function sharedData(results: D1Result[]) {
-  const [list, moments, photos, gifts, expenses, notes] = results.map((r) => r.results as Row[])
+  const [list, moments, photos, gifts, notes] = results.map((r) => r.results as Row[])
   return {
     list: list.map(listFromRow),
     moments: moments.map(momentFromRow),
     photos: photos.map(photoFromRow),
     gifts: gifts.map(giftFromRow),
-    expenses: expenses.map(expenseFromRow),
     notes: notes.map(noteFromRow),
   }
 }
@@ -197,40 +181,6 @@ async function putGift(db: D1Database, id: string, b: Row, user: string): Promis
     .bind(id, user, title, httpUrl(b.link), str(b.price, 40), oneOf(b.status, GIFT_STATUS, 'idea'), str(b.notes, 3000), created(b, now), now)
     .run()
   return { res: json({ ok: true, updatedAt: now }) }
-}
-
-const money = (n: number) => `$${Math.round(n).toLocaleString(COUPLE.moneyLocale)}`
-
-async function putExpense(db: D1Database, id: string, b: Row, user: string): Promise<PutResult> {
-  const title = str(b.title, 160)
-  const amount = typeof b.amount === 'number' && Number.isFinite(b.amount) ? Math.round(b.amount) : 0
-  const on = date(b.spentOn)
-  if (!title || amount <= 0 || amount > 1e10 || !on) return { res: json({ error: 'Falta el concepto, el valor o la fecha' }, 400) }
-  const isNew = !(await exists(db, 'expenses', id))
-  const now = new Date().toISOString()
-  const kind = oneOf(b.kind, ['gasto', 'abono'], 'gasto')
-  const paidBy = oneOf(b.paidBy, PEOPLE, user)
-  await db
-    .prepare(
-      `INSERT INTO expenses (id, title, amount, paid_by, split, kind, spent_on, notes, created_by, created_at, updated_at)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
-       ON CONFLICT(id) DO UPDATE SET title = excluded.title, amount = excluded.amount, paid_by = excluded.paid_by,
-         split = excluded.split, kind = excluded.kind, spent_on = excluded.spent_on, notes = excluded.notes,
-         updated_at = excluded.updated_at`,
-    )
-    .bind(id, title, amount, paidBy, kind === 'abono' ? 'otro' : oneOf(b.split, ['mitad', 'otro'], 'mitad'), kind, on, str(b.notes, 2000), user, created(b, now), now)
-    .run()
-  return {
-    res: json({ ok: true, updatedAt: now }),
-    push: isNew
-      ? {
-          title: kind === 'abono' ? `${NAME[user]} registró un pago` : `${NAME[user]} anotó un gasto`,
-          body: `${title} · ${money(amount)}`,
-          url: '/gastos',
-          tag: 'gastos',
-        }
-      : null,
-  }
 }
 
 async function putNote(db: D1Database, id: string, b: Row, user: string): Promise<PutResult> {
@@ -316,10 +266,9 @@ const PUTS: Record<string, (db: D1Database, id: string, b: Row, user: string) =>
   list: putList,
   moments: putMoment,
   gifts: putGift,
-  expenses: putExpense,
   notes: putNote,
 }
-const DELETES: Record<string, string> = { list: 'list_items', moments: 'moments', gifts: 'gifts', expenses: 'expenses' }
+const DELETES: Record<string, string> = { list: 'list_items', moments: 'moments', gifts: 'gifts' }
 const ID = /^[\w-]{1,64}$/
 
 /** Devuelve null si la ruta no es de este módulo. */

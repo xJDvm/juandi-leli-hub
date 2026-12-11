@@ -215,3 +215,44 @@ export const IconBell = () => (
     <path d="M6 9a6 6 0 1 1 12 0c0 5 2 7 2 7H4s2-2 2-7ZM10 20a2 2 0 0 0 4 0" />
   </svg>
 )
+
+export const IconChevronLeft = () => (
+  <svg {...base}>
+    <path d="M15 5l-7 7 7 7" />
+  </svg>
+)
+
+export const IconChevronRight = () => (
+  <svg {...base}>
+    <path d="M9 5l7 7-7 7" />
+  </svg>
+)
+
+export const IconShuffle = () => (
+  <svg {...base}>
+    <path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
+  </svg>
+)
+
+export const IconGrid = () => (
+  <svg {...base}>
+    <rect x="3" y="4" width="18" height="17" rx="3" />
+    <path d="M3 9h18M8 2v4M16 2v4M8 13h.01M12 13h.01M16 13h.01M8 17h.01M12 17h.01" />
+  </svg>
+)
+
+export const IconTimeline = () => (
+  <svg {...base}>
+    <path d="M6 3v18" />
+    <circle cx="6" cy="7" r="2" fill="currentColor" />
+    <circle cx="6" cy="17" r="2" fill="currentColor" />
+    <path d="M11 7h9M11 17h6" />
+  </svg>
+)
+
+export const IconClock = () => (
+  <svg {...base}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7v5l3 2" />
+  </svg>
+)

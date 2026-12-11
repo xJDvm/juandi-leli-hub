@@ -2,8 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AccountSheet } from '../components/Account'
 import { DateSheet, blankDate } from '../components/DateSheet'
-import { IconBook, IconCalendar, IconChart, IconDice, IconGift, IconPlus, IconQuote, IconUser, IconWallet } from '../components/icons'
-import { balance, balanceText } from '../lib/money'
+import { IconBook, IconCalendar, IconChart, IconDice, IconGift, IconPlus, IconQuote, IconUser } from '../components/icons'
 import { Empty, PageHead } from '../components/ui'
 import { fmtMonth, fmtWeekday, timeline, togetherSince, yearsLabel, type Occurrence } from '../lib/dates'
 import { formatDate } from '../lib/format'
@@ -17,10 +16,10 @@ const STARTERS: Pick<SpecialDate, 'title' | 'kind'>[] = [
   { title: `Cumple de ${PEOPLE.juandi}`, kind: 'cumple' },
 ]
 
-function DateRow({ o, onOpen }: { o: Occurrence; onOpen: () => void }) {
+function DateRow({ o, i, onOpen }: { o: Occurrence; i: number; onOpen: () => void }) {
   const when = o.days === 0 ? 'Hoy' : o.days === 1 ? 'Mañana' : o.days > 0 ? `${o.days} días` : formatDate(o.item.date)
   return (
-    <button className={`row${o.days < 0 ? ' past' : ''}`} onClick={onOpen}>
+    <button className={`row${o.days < 0 ? ' past' : ''}`} style={{ ['--i' as string]: i }} onClick={onOpen}>
       <span className="date-block">
         <b>{o.on.getDate()}</b>
         <span>{fmtMonth(o.on)}</span>
@@ -40,13 +39,11 @@ export function Us() {
   const quotes = useStore((s) => s.quotes)
   const me = useStore((s) => s.me)
   const backend = useStore((s) => s.backend)
-  const expenses = useStore((s) => s.expenses)
   const gifts = useStore((s) => s.gifts)
   const moments = useStore((s) => s.moments)
   const [open, setOpen] = useState<{ item: SpecialDate; isNew: boolean } | null>(null)
-  const [showPast, setShowPast] = useState(false)
   const [account, setAccount] = useState(false)
-  const { upcoming, past } = useMemo(() => timeline(dates), [dates])
+  const { upcoming } = useMemo(() => timeline(dates), [dates])
   const together = useMemo(() => togetherSince(dates), [dates])
 
   const add = (partial?: Partial<SpecialDate>) => setOpen({ item: blankDate(partial), isNew: true })
@@ -68,7 +65,12 @@ export function Us() {
       )}
 
       <section className="section" style={{ marginTop: 16 }}>
-        <h2 className="section-title">Fechas</h2>
+        <div className="section-row">
+          <h2 className="section-title">Próximas fechas</h2>
+          <Link to="/calendario" className="link accent small">
+            Ver calendario
+          </Link>
+        </div>
         {dates.length === 0 ? (
           <Empty
             icon={<IconCalendar />}
@@ -77,17 +79,11 @@ export function Us() {
             onAction={() => add(STARTERS[0])}
           />
         ) : (
-          <div className="rows">
-            {upcoming.map((o) => (
-              <DateRow key={o.item.id} o={o} onOpen={() => view(o.item)} />
+          <div className="rows stagger">
+            {upcoming.slice(0, 3).map((o, i) => (
+              <DateRow key={o.item.id} o={o} i={i} onOpen={() => view(o.item)} />
             ))}
-            {showPast && past.map((o) => <DateRow key={o.item.id} o={o} onOpen={() => view(o.item)} />)}
           </div>
-        )}
-        {past.length > 0 && (
-          <button className="link" onClick={() => setShowPast(!showPast)}>
-            {showPast ? 'Ocultar las pasadas' : past.length === 1 ? 'Ver 1 pasada' : `Ver ${past.length} pasadas`}
-          </button>
         )}
         {dates.length > 0 && dates.length < 3 && (
           <div className="chips" style={{ marginTop: 8 }}>
@@ -98,6 +94,14 @@ export function Us() {
             ))}
           </div>
         )}
+        <Link to="/calendario" className="calendar-cta">
+          <IconCalendar />
+          <span>
+            <strong>Calendario</strong>
+            Mes a mes, línea de tiempo y fotos de cada fecha
+          </span>
+          <span className="row-chevron" />
+        </Link>
       </section>
 
       <section className="section">
@@ -110,16 +114,6 @@ export function Us() {
             <span className="row-main">
               <strong>Nuestra historia</strong>
               <span>{moments.length ? `${moments.length} ${moments.length === 1 ? 'recuerdo' : 'recuerdos'} y todo lo que han vivido` : 'Todo lo vivido, mes a mes'}</span>
-            </span>
-            <span className="row-chevron" />
-          </Link>
-          <Link to="/gastos" className="row">
-            <span className="row-ico">
-              <IconWallet />
-            </span>
-            <span className="row-main">
-              <strong>Gastos</strong>
-              {expenses.length > 0 && <span>{balanceText(balance(expenses), me?.user ?? null)}</span>}
             </span>
             <span className="row-chevron" />
           </Link>

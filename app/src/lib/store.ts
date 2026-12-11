@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { browserSupportsWebAuthn, startAuthentication, startRegistration } from '@simplewebauthn/browser'
-import type { Expense, Gift, ListItem, LoveNote, Moment, Movie, Person, Photo, Place, Quote, SpecialDate, Wheel } from './types'
+import type { Gift, ListItem, LoveNote, Moment, Movie, Person, Photo, Place, Quote, SpecialDate, Wheel } from './types'
 
 /**
  * Store global, local primero.
@@ -36,15 +36,14 @@ export interface Data {
   moments: Moment[]
   photos: Photo[]
   gifts: Gift[]
-  expenses: Expense[]
   notes: LoveNote[]
 }
 /** Tablas que se sincronizan por la cola (las fotos van directo, ver lib/photos.ts). */
 type Table = Exclude<keyof Data, 'photos'>
 type Row = Data[Table][number]
 type Op = { kind: 'put'; table: Table; id: string; body: Row } | { kind: 'del'; table: Table; id: string }
-const TABLE_KEYS: (keyof Data)[] = ['movies', 'quotes', 'wheels', 'dates', 'places', 'list', 'moments', 'photos', 'gifts', 'expenses', 'notes']
-const emptyData = (): Data => ({ movies: [], quotes: [], wheels: [], dates: [], places: [], list: [], moments: [], photos: [], gifts: [], expenses: [], notes: [] })
+const TABLE_KEYS: (keyof Data)[] = ['movies', 'quotes', 'wheels', 'dates', 'places', 'list', 'moments', 'photos', 'gifts', 'notes']
+const emptyData = (): Data => ({ movies: [], quotes: [], wheels: [], dates: [], places: [], list: [], moments: [], photos: [], gifts: [], notes: [] })
 
 interface State extends Data {
   backend: 'unknown' | 'api' | 'local'
@@ -395,8 +394,6 @@ export const deleteMoment = (id: string) => remove('moments', id, 'Recuerdo borr
 export const saveGift = (g: Gift) => upsert('gifts', g)
 export const deleteGift = (id: string) => remove('gifts', id, 'Idea borrada')
 
-export const saveExpense = (e: Expense) => upsert('expenses', e)
-export const deleteExpense = (id: string) => remove('expenses', id, 'Gasto borrado')
 
 export function sendLoveNote(text: string) {
   const me = currentUser()

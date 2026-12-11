@@ -3,7 +3,7 @@ import { IconChart } from '../components/icons'
 import { Empty, PageHead } from '../components/ui'
 import { useStore } from '../lib/store'
 import { avg, fmtScore } from '../lib/format'
-import { PEOPLE } from '../lib/types'
+import { PEOPLE, placeLabel } from '../lib/types'
 
 export function Stats() {
   const movies = useStore((s) => s.movies)
@@ -14,7 +14,7 @@ export function Stats() {
     const both = seen.filter((m) => m.ratingJuandi !== null && m.ratingLeli !== null)
     const places = new Map<string, number>()
     for (const m of seen) {
-      const p = m.place?.trim() || 'Sin lugar'
+      const p = placeLabel(m.place?.trim() || null) || 'Sin lugar'
       places.set(p, (places.get(p) ?? 0) + 1)
     }
     const top = [...seen]

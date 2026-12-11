@@ -9,7 +9,7 @@ import { Empty, PageHead } from '../components/ui'
 import { photoUrl } from '../lib/photos'
 import { avg, fmtScore, today } from '../lib/format'
 import { useStore } from '../lib/store'
-import { PEOPLE, type Moment, type Movie, type Place, type SpecialDate } from '../lib/types'
+import { PEOPLE, type Moment, type Movie, type Place, type SpecialDate, placeLabel } from '../lib/types'
 
 type Open = { movie: Movie } | { place: Place } | { date: SpecialDate } | { moment: Moment; isNew: boolean } | null
 
@@ -70,7 +70,7 @@ export function Timeline() {
               Vimos <em>{m.title}</em>
             </>
           ),
-          sub: [a !== null ? `★ ${fmtScore(a)}` : null, m.place].filter(Boolean).join(' · ') || undefined,
+          sub: [a !== null ? `★ ${fmtScore(a)}` : null, placeLabel(m.place)].filter(Boolean).join(' · ') || undefined,
           owner: `movie:${m.id}`,
           open: () => setOpen({ movie: m }),
         })

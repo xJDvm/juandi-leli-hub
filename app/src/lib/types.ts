@@ -56,7 +56,17 @@ export interface Quote {
   createdAt: string
 }
 
-export const PLACES = ['Cine', 'Casa', 'Online']
+/**
+ * Dónde vieron una película. Se guardan códigos (así el nombre se puede configurar) o, con
+ * "Otro", el texto libre que escriban.
+ */
+export const WATCH_PLACES = [
+  { id: 'cine', label: 'Cine' },
+  { id: 'casa_leli', label: `Casa de ${COUPLE.people.leli}` },
+  { id: 'casa_juandi', label: `Casa de ${COUPLE.people.juandi}` },
+] as const
+export const isWatchPlace = (p: string | null) => WATCH_PLACES.some((x) => x.id === p)
+export const placeLabel = (p: string | null) => (p ? (WATCH_PLACES.find((x) => x.id === p)?.label ?? p) : '')
 
 /** Rueda de la ruleta: una lista de opciones para decidir cualquier cosa. */
 export interface Wheel {
@@ -167,24 +177,6 @@ export interface Gift {
   price: string | null
   status: GiftStatus
   notes: string | null
-  createdAt: string
-}
-
-// ---------- Gastos ----------
-/** mitad: cada uno paga la mitad · otro: el otro debe todo. */
-export type Split = 'mitad' | 'otro'
-
-export interface Expense {
-  id: string
-  title: string
-  amount: number // pesos, entero
-  paidBy: Person
-  split: Split
-  /** abono = pago para saldar cuentas. */
-  kind: 'gasto' | 'abono'
-  spentOn: string
-  notes: string | null
-  createdBy?: Person | null
   createdAt: string
 }
 

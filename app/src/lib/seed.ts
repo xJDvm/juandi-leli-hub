@@ -80,7 +80,7 @@ export const seedPlaces: Place[] = [
   { id: 'p4', name: 'Parque ecológico', kind: 'paseo', status: 'por_ir', area: null, link: null, visitedOn: null, ratingJuandi: null, ratingLeli: null, recommendedBy: [], notes: null, createdAt: now },
 ]
 
-/** Demo data for the shared list, memories, gifts, expenses and an unread note. */
+/** Demo data for the shared list, memories, gifts and an unread note. */
 export function seedShared() {
   return {
     list: [
@@ -93,10 +93,6 @@ export function seedShared() {
     ],
     photos: [],
     gifts: [{ id: 'g1', title: 'Libro de recetas italianas', link: null, price: '$80.000', status: 'idea' as const, notes: null, createdAt: now }],
-    expenses: [
-      { id: 'e1', title: 'Cena en La Trattoria', amount: 180000, paidBy: 'juandi' as const, split: 'mitad' as const, kind: 'gasto' as const, spentOn: iso(-3), notes: null, createdBy: 'juandi' as const, createdAt: now },
-      { id: 'e2', title: 'Boletas de cine', amount: 42000, paidBy: 'leli' as const, split: 'mitad' as const, kind: 'gasto' as const, spentOn: iso(-9), notes: null, createdBy: 'leli' as const, createdAt: now },
-    ],
     notes: [{ id: 'n1', text: 'Estoy en clase y me acordé de ti', from: 'leli' as const, to: 'juandi' as const, readAt: null, createdAt: now }],
   }
 }

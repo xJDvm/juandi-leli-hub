@@ -14,7 +14,7 @@
  *   PUT    /api/places/:id     → lugares por visitar
  *   DELETE /api/places/:id
  *   GET    /api/tmdb?q=titulo → búsqueda en TMDB (el token queda en el servidor)
- *   …y lo de worker/shared.ts (lista, recuerdos, fotos, regalos, gastos, notas, push).
+ *   …y lo de worker/shared.ts (lista, recuerdos, fotos, regalos, notas, push).
  */
 import { addedPush, deletePhotosOf, handleShared, other, sharedData, sharedQueries, type SharedEnv } from './shared'
 import { sendPush } from './push'
