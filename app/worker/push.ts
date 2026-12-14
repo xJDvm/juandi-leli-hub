@@ -132,7 +132,8 @@ async function sendOne(env: PushEnv, sub: SubRow, msg: PushMessage) {
     urgency: 'normal',
   }
   // Topic: si aún no se entregó, un mensaje nuevo con el mismo tema reemplaza al anterior.
-  if (msg.tag && /^[\w-]{1,32}$/.test(msg.tag)) headers.topic = msg.tag
+  // Apple (BadWebPushTopic) exige un valor base64url válido: se usa un hash corto y estable del tag.
+  if (msg.tag) headers.topic = b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(msg.tag))).slice(0, 16))
   const res = await fetch(sub.endpoint, { method: 'POST', headers, body })
   // 404/410: la suscripción ya no existe (desinstalaron la app o quitaron el permiso).
   if (res.status === 404 || res.status === 410) {
