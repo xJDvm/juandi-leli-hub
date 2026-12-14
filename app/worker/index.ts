@@ -10,7 +10,7 @@
 import { handleApi, type Env as DataEnv } from './api'
 import { handleAuth } from './auth'
 import { getSession } from './session'
-import { sendReminders } from './shared'
+import { renewPushSubscription, sendReminders } from './shared'
 
 export interface Env extends DataEnv {
   ASSETS: Fetcher
@@ -28,6 +28,8 @@ async function api(request: Request, env: Env, ctx: ExecutionContext, url: URL):
   if (request.method !== 'GET' && request.method !== 'HEAD' && request.headers.get('origin') !== url.origin) {
     return json({ error: 'Origen no permitido' }, 403)
   }
+  // El service worker renueva su suscripción push sin sesión (la autoriza el endpoint anterior, que es secreto).
+  if (url.pathname === '/api/push/renew' && request.method === 'POST') return renewPushSubscription(request, env)
   const session = PUBLIC.has(url.pathname) ? null : await getSession(env, request)
   if (!session && !PUBLIC.has(url.pathname)) return json({ error: 'Sin sesión' }, 401)
 

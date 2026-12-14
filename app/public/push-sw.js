@@ -32,3 +32,21 @@ self.addEventListener('notificationclick', (event) => {
     }),
   )
 })
+
+// El navegador puede rotar la suscripción en cualquier momento (sobre todo iOS/Chrome). Se renueva aquí,
+// sin sesión: el servidor la autoriza por el endpoint anterior.
+self.addEventListener('pushsubscriptionchange', (event) => {
+  event.waitUntil(
+    (async () => {
+      const old = event.oldSubscription
+      const key = (old && old.options && old.options.applicationServerKey) || (event.newSubscription && event.newSubscription.options.applicationServerKey)
+      const sub = event.newSubscription || (key ? await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }) : null)
+      if (!sub || !old) return
+      await fetch('/api/push/renew', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ oldEndpoint: old.endpoint, subscription: sub.toJSON() }),
+      })
+    })().catch(() => {}),
+  )
+})

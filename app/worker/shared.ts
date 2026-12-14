@@ -261,6 +261,31 @@ async function savePushSubscription(env: SharedEnv, b: Row, user: string) {
   return json({ ok: true, prefs: clean })
 }
 
+/**
+ * Renueva una suscripción que el navegador rotó (evento `pushsubscriptionchange` del service worker).
+ * No hay sesión ahí: lo autoriza conocer el endpoint anterior, que es una URL secreta. Así los avisos
+ * no dependen de que la sesión siga abierta.
+ */
+export async function renewPushSubscription(request: Request, env: SharedEnv): Promise<Response> {
+  const b = ((await request.json().catch(() => ({}))) ?? {}) as Row
+  const sub = b.subscription as { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } } | undefined
+  const p256dh = str(sub?.keys?.p256dh, 200)
+  const auth = str(sub?.keys?.auth, 100)
+  if (!sub || !validEndpoint(sub.endpoint) || !p256dh || !auth || typeof b.oldEndpoint !== 'string') {
+    return json({ error: 'Suscripción inválida' }, 400)
+  }
+  const old = await env.DB.prepare('SELECT user, prefs FROM push_subscriptions WHERE endpoint = ?1').bind(b.oldEndpoint).first<{ user: string; prefs: string }>()
+  if (!old) return json({ error: 'Desconocida' }, 404)
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM push_subscriptions WHERE endpoint = ?1').bind(b.oldEndpoint),
+    env.DB.prepare(
+      `INSERT INTO push_subscriptions (endpoint, user, p256dh, auth, prefs, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+       ON CONFLICT(endpoint) DO UPDATE SET user = excluded.user, p256dh = excluded.p256dh, auth = excluded.auth, prefs = excluded.prefs`,
+    ).bind(sub.endpoint, old.user, p256dh, auth, old.prefs, new Date().toISOString()),
+  ])
+  return json({ ok: true }, 200)
+}
+
 // ---------- Router ----------
 const PUTS: Record<string, (db: D1Database, id: string, b: Row, user: string) => Promise<PutResult>> = {
   list: putList,

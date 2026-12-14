@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { browserSupportsWebAuthn, startAuthentication, startRegistration } from '@simplewebauthn/browser'
+import { resyncPush } from './push'
 import type { Gift, ListItem, LoveNote, Moment, Movie, Person, Photo, Place, Quote, SpecialDate, Wheel } from './types'
 
 /**
@@ -204,6 +205,8 @@ async function loadDevSeed() {
   })
 }
 
+let pushSynced = false
+
 export async function sync() {
   if (state.backend === 'local' || state.auth === 'out') return
   if (flushing) return flushing
@@ -212,6 +215,10 @@ export async function sync() {
     try {
       const merged = applyOps((await api('data')) as Data, outbox)
       set({ ...merged, backend: 'api', auth: 'in' })
+      if (!pushSynced) {
+        pushSynced = true
+        void resyncPush()
+      }
     } catch (e) {
       if (e instanceof NoBackend) {
         set({ backend: 'local', auth: 'in' })

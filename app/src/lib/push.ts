@@ -81,3 +81,14 @@ export async function disablePush() {
 }
 
 export const testPush = () => post('push/test', 'POST')
+
+/** Al abrir la app con sesión: si el dispositivo tiene suscripción, la vuelve a registrar (por si el servidor la perdió). */
+export async function resyncPush() {
+  try {
+    if (!supported() || Notification.permission !== 'granted') return
+    const sub = await (await registration())?.pushManager.getSubscription()
+    if (sub) await post('push', 'PUT', { subscription: sub.toJSON(), prefs: localPrefs() })
+  } catch {
+    // sin red o sin sesión: se reintenta la próxima vez
+  }
+}
