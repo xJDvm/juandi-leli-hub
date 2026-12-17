@@ -16,7 +16,7 @@ export function LoveNoteCard({ note }: { note: LoveNote }) {
       </span>
       <p>{note.text}</p>
       <button className="link" onClick={() => markNoteRead(note)}>
-        Gracias
+        Recibido
       </button>
     </div>
   )
