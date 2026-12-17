@@ -24,10 +24,19 @@ It runs entirely on the **Cloudflare free tier**: one Worker serves the React ap
 |---|---|
 | `src/` | React 19 + Vite + TypeScript PWA (`vite-plugin-pwa`), local‑first store built on `useSyncExternalStore` |
 | `worker/` | A single Cloudflare Worker: static assets + `/api/*`, auth, push, photos, poster search, cron |
+| `shared/` | Code used by both sides: the two person slots (`people.ts`) and backward compatibility with older installs (`legacy.ts`) |
 | D1 (`migrations/`) | SQLite database |
 | R2 | Private photo storage, served only through the authenticated API |
 
-Security notes: session cookie is `HttpOnly; SameSite=Lax` and only its SHA‑256 is stored; failed logins are rate‑limited; every non‑GET request must carry a same‑origin `Origin`; passkeys are bound to the hostname.
+Security notes:
+
+- Session cookie is `__Host-`prefixed, `HttpOnly; Secure; SameSite=Lax`, and only its SHA‑256 is stored; sessions expire after 30 min idle / 12 h max.
+- Failed logins are rate‑limited per IP and per person; password checks are constant‑time and always test both accounts.
+- Every non‑GET request must carry a same‑origin `Origin`; passkeys are bound to the hostname.
+- All input is validated server‑side (lengths, enums, dates, `http(s)` links only); SQL is always parameterized.
+- Errors never leak internals to the client (details go to the Worker logs).
+- Static assets ship a strict Content‑Security‑Policy and anti‑framing headers (`public/_headers`); photos are private, served only through the authenticated API with `nosniff` and a sandboxing CSP.
+- Push endpoints are restricted to known push services (no SSRF).
 
 ## Run it locally
 
@@ -42,8 +51,8 @@ Full stack (Worker + local D1) at http://localhost:8788:
 ```bash
 npm run setup              # creates couple.config.ts, wrangler.jsonc and .dev.vars from the examples
 npm run db:migrate:local
-npm run set-password -- juandi --local   # slot 1
-npm run set-password -- leli --local     # slot 2
+npm run set-password -- p1 --local      # person 1
+npm run set-password -- p2 --local      # person 2
 npm run worker:dev
 ```
 
@@ -60,8 +69,8 @@ npx wrangler secret put VAPID_PRIVATE_JWK
 npx wrangler secret put TMDB_TOKEN        # optional, better posters
 npm run db:migrate
 npm run deploy
-npm run set-password -- juandi             # hidden prompt; only the hash reaches D1
-npm run set-password -- leli
+npm run set-password -- p1                 # hidden prompt; only the hash reaches D1
+npm run set-password -- p2
 ```
 
 ## CI/CD (GitHub Actions)
@@ -86,7 +95,7 @@ Everything personal is in two git‑ignored files created by `npm run setup`:
 - `couple.config.ts` — app name, the two display names, timezone offset for reminders
 - `wrangler.jsonc` — your Cloudflare resource ids and public VAPID key
 
-The internal person ids are `juandi` and `leli`. Treat them as *slot 1* and *slot 2*: they are what the database stores, and only the display names from `couple.config.ts` are ever shown.
+The data model stores two person *slots*, `p1` and `p2` (`shared/people.ts`). They are what the database and the API use; only the display names from `couple.config.ts` are ever shown.
 
 ## Secrets & what is (not) in this repository
 

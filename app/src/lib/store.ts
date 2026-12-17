@@ -1,7 +1,9 @@
 import { useSyncExternalStore } from 'react'
 import { browserSupportsWebAuthn, startAuthentication, startRegistration } from '@simplewebauthn/browser'
+import { apiFetch } from './http'
 import { resyncPush } from './push'
-import type { Gift, ListItem, LoveNote, Moment, Movie, Person, Photo, Place, Quote, SpecialDate, Wheel } from './types'
+import { migrateStorage, STORAGE } from './storage'
+import { otherOf, type Gift, type ListItem, type LoveNote, type Moment, type Movie, type Person, type Photo, type Place, type Quote, type SpecialDate, type Wheel } from './types'
 
 /**
  * Store global, local primero.
@@ -64,11 +66,10 @@ export interface Toast {
   undo?: () => void
 }
 
-const CACHE_KEY = 'lj:data:v1'
-const OUTBOX_KEY = 'lj:outbox:v1'
-const ME_KEY = 'lj:me:v1'
-/** Quién tiene passkey en este dispositivo: así el login abre Face ID directo. */
-const DEVICE_KEY = 'lj:passkey:v1'
+const { data: CACHE_KEY, outbox: OUTBOX_KEY, me: ME_KEY, device: DEVICE_KEY } = STORAGE
+
+// Antes de leer nada: trae lo que guardó una versión anterior de la app.
+migrateStorage()
 
 function load<T>(key: string): T | null {
   try {
@@ -121,11 +122,7 @@ class NoBackend extends Error {}
 class Unauthorized extends Error {}
 
 async function api(path: string, init?: RequestInit) {
-  const res = await fetch(`/api/${path}`, {
-    ...init,
-    headers: { 'content-type': 'application/json' },
-    credentials: 'same-origin',
-  })
+  const res = await apiFetch(path, { ...init, headers: { 'content-type': 'application/json' } })
   // Sin Functions (vite dev) llega index.html en vez de JSON.
   if (!res.headers.get('content-type')?.includes('application/json')) throw new NoBackend()
   const data = await res.json()
@@ -258,8 +255,8 @@ export function newMovie(partial: Partial<Movie> & { title: string }): Movie {
     seenBefore: 'nadie',
     watchedOn: null,
     place: null,
-    ratingJuandi: null,
-    ratingLeli: null,
+    ratingP1: null,
+    ratingP2: null,
     recommendedBy: [],
     notes: null,
     posterUrl: null,
@@ -338,8 +335,8 @@ export function newPlace(partial: Partial<Place> & { name: string }): Place {
     area: null,
     link: null,
     visitedOn: null,
-    ratingJuandi: null,
-    ratingLeli: null,
+    ratingP1: null,
+    ratingP2: null,
     recommendedBy: [],
     notes: null,
     createdAt: new Date().toISOString(),
@@ -409,7 +406,7 @@ export function sendLoveNote(text: string) {
     id: crypto.randomUUID(),
     text,
     from: me,
-    to: me === 'juandi' ? 'leli' : 'juandi',
+    to: otherOf(me),
     readAt: null,
     createdAt: new Date().toISOString(),
   })

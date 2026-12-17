@@ -27,7 +27,8 @@ import { fmtLong, parseDate, startOfToday, timeline, togetherSince, yearsLabel }
 import { ago } from '../lib/format'
 import { photoUrl } from '../lib/photos'
 import { toggleListItem, useStore } from '../lib/store'
-import { PEOPLE, otherOf, type Moment, type Movie, type Person, type Photo, type Place, type SpecialDate } from '../lib/types'
+import { STORAGE } from '../lib/storage'
+import { PEOPLE, otherOf, ratingKey, type Moment, type Movie, type Person, type Photo, type Place, type SpecialDate } from '../lib/types'
 
 const WEEK = 7 * 86_400_000
 const todayLabel = () => {
@@ -98,11 +99,11 @@ export function Home() {
 
   // Una sola vez: invitar a activar los avisos si este dispositivo aún no los tiene.
   useEffect(() => {
-    if (backend !== 'api' || localStorage.getItem('lj:pushhint:v1')) return
+    if (backend !== 'api' || localStorage.getItem(STORAGE.pushHint)) return
     void pushState().then((s) => setPushHint(s === 'off' || s === 'install'))
   }, [backend])
   const closeHint = () => {
-    localStorage.setItem('lj:pushhint:v1', '1')
+    localStorage.setItem(STORAGE.pushHint, '1')
     setPushHint(false)
   }
 
@@ -114,8 +115,8 @@ export function Home() {
   // ---------- Pendientes y novedades ----------
   const items = useMemo(() => {
     const list: Item[] = []
-    const rateKey = mine === 'leli' ? 'ratingLeli' : 'ratingJuandi'
     if (mine) {
+      const rateKey = ratingKey(mine)
       const unrated = movies.filter((m) => m.status === 'vista' && m[rateKey] === null).sort((a, b) => (b.watchedOn ?? '').localeCompare(a.watchedOn ?? ''))[0]
       if (unrated)
         list.push({ key: `rate-${unrated.id}`, icon: <IconStar />, accent: true, text: <>Falta tu nota de <em>{unrated.title}</em></>, onClick: () => setOpen({ movie: unrated }) })

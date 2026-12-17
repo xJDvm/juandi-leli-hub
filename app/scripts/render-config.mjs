@@ -35,20 +35,19 @@ const couple = {
   appName: env('COUPLE_APP_NAME', text),
   shortName: env('COUPLE_SHORT_NAME', /^[^\n\r\\`$"]{1,12}$/u),
   description: env('COUPLE_DESCRIPTION', text),
-  juandi: env('COUPLE_PERSON1', text),
-  leli: env('COUPLE_PERSON2', text),
+  p1: env('COUPLE_PERSON1', text),
+  p2: env('COUPLE_PERSON2', text),
   utcOffsetHours: Number(env('COUPLE_UTC_OFFSET', /^-?\d{1,2}(\.\d)?$/)),
 }
 writeFileSync(
   new URL('../couple.config.ts', import.meta.url),
   `// Generated in CI by scripts/render-config.mjs — do not edit.
-export type PersonId = 'juandi' | 'leli'
 export const COUPLE = ${JSON.stringify(
     {
       appName: couple.appName,
       shortName: couple.shortName,
       description: couple.description,
-      people: { juandi: couple.juandi, leli: couple.leli },
+      people: { p1: couple.p1, p2: couple.p2 },
       utcOffsetHours: couple.utcOffsetHours,
     },
     null,

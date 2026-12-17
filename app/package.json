@@ -38,6 +38,6 @@
     "vite-plugin-pwa": "^2.0.0",
     "wrangler": "^4.172.0"
   },
-  "description": "A private PWA for two: shared movies, places, dates, list, memories, gifts and expenses. React + Cloudflare Workers + D1 + R2.",
+  "description": "A private PWA for two: shared movies, places, dates, list, memories and gift ideas. React + Cloudflare Workers + D1 + R2.",
   "license": "MIT"
 }

@@ -2,6 +2,7 @@
  * Fotos de recuerdos. Se comprimen en el teléfono (JPEG, 1600 px y miniatura de 480 px) y se suben
  * a R2 por /api/photos. No pasan por la cola: necesitan internet.
  */
+import { apiFetch } from './http'
 import { addPhotoLocal, currentUser, getState, notify, removePhotoLocal } from './store'
 import type { Photo } from './types'
 
@@ -53,7 +54,7 @@ export async function uploadPhoto(owner: string, file: File): Promise<Photo> {
   form.set('height', String(full.h))
   form.set('full', full.blob, 'full.jpg')
   form.set('thumb', thumb.blob, 'thumb.jpg')
-  const res = await fetch(`/api/photos/${id}`, { method: 'POST', body: form, credentials: 'same-origin' })
+  const res = await apiFetch(`photos/${id}`, { method: 'POST', body: form })
   const data = await res.json().catch(() => null)
   if (!res.ok) throw new Error(data?.error ?? `Error ${res.status}`)
   const photo: Photo = data.photo ?? { id, owner, width: full.w, height: full.h, createdBy: currentUser(), createdAt: new Date().toISOString() }
@@ -66,7 +67,7 @@ export function deletePhoto(photo: Photo) {
   removePhotoLocal(photo.id)
   let undone = false
   const timer = window.setTimeout(() => {
-    if (!undone) void fetch(`/api/photos/${photo.id}`, { method: 'DELETE', credentials: 'same-origin' })
+    if (!undone) void apiFetch(`photos/${photo.id}`, { method: 'DELETE' })
   }, 5500)
   notify('Foto borrada', () => {
     undone = true

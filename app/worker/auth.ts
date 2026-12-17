@@ -11,6 +11,8 @@
  *   DELETE /api/auth/passkey/:id                                             (con sesión)
  */
 import { COUPLE } from '../couple.config'
+import { PERSON_IDS, type PersonId } from '../shared/people'
+import { json, notFound, readJson } from './http'
 import {
   generateAuthenticationOptions,
   generateRegistrationOptions,
@@ -31,30 +33,21 @@ import {
   saveChallenge,
   takeChallenge,
   toB64url,
-  USERS,
   verifyPassword,
   type AuthEnv,
   type Session,
-  type UserId,
 } from './session'
 
-const NAMES: Record<UserId, string> = COUPLE.people
-
-const json = (data: unknown, status = 200, headers: Record<string, string> = {}) =>
-  new Response(JSON.stringify(data), {
-    status,
-    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers },
-  })
+const NAMES: Record<PersonId, string> = COUPLE.people
 
 const TOO_MANY = () => json({ error: 'Demasiados intentos. Espera 15 minutos.' }, 429)
 
-async function body(request: Request): Promise<Record<string, unknown>> {
-  try {
-    const b = await request.json()
-    return b && typeof b === 'object' ? (b as Record<string, unknown>) : {}
-  } catch {
-    return {}
-  }
+const body = async (request: Request) => (await readJson(request)) ?? {}
+
+/** El detalle del fallo de WebAuthn va a los logs; al cliente, un mensaje fijo. */
+function passkeyError(e: unknown) {
+  console.error('webauthn', e)
+  return 'No se pudo verificar la passkey'
 }
 
 /** Nombre del dispositivo a partir del navegador, solo para reconocer cada passkey. */
@@ -67,7 +60,7 @@ function deviceLabel(ua: string): string {
   return 'Dispositivo'
 }
 
-async function me(env: AuthEnv, user: UserId) {
+async function me(env: AuthEnv, user: PersonId) {
   const { results } = await env.DB.prepare(
     'SELECT id, label, created_at, last_used_at FROM passkeys WHERE user_id = ? ORDER BY created_at',
   )
@@ -91,7 +84,8 @@ export async function handleAuth(request: Request, env: AuthEnv, path: string, s
   if (path === 'me' && method === 'GET') return json(await me(env, session!.user))
 
   if (path === 'logout' && method === 'POST') {
-    return json({ ok: true }, 200, { 'set-cookie': await destroySession(env, request, session) })
+    const cookies = await destroySession(env, request, session)
+    return json({ ok: true }, 200, cookies.map((c): [string, string] => ['set-cookie', c]))
   }
 
   // ----- Contraseña -----
@@ -101,10 +95,10 @@ export async function handleAuth(request: Request, env: AuthEnv, path: string, s
     if (!password) return json({ error: 'Escribe tu contraseña' }, 400)
     if (await isBlocked(env, ip)) return TOO_MANY()
     // Se prueba contra las dos personas (siempre ambas, para tardar lo mismo).
-    const { results } = await env.DB.prepare('SELECT id, password_hash FROM users').all<{ id: UserId; password_hash: string }>()
-    const rows = USERS.map((u) => results.find((r) => r.id === u))
+    const { results } = await env.DB.prepare('SELECT id, password_hash FROM users').all<{ id: PersonId; password_hash: string }>()
+    const rows = PERSON_IDS.map((u) => results.find((r) => r.id === u))
     const checks = await Promise.all(rows.map((r) => verifyPassword(password, r?.password_hash ?? DUMMY_HASH)))
-    const matches = USERS.filter((_, i) => checks[i] && rows[i])
+    const matches = PERSON_IDS.filter((_, i) => checks[i] && rows[i])
     if (matches.length !== 1) {
       await recordFailure(env, ip)
       return json({ error: 'Contraseña incorrecta' }, 401)
@@ -150,7 +144,7 @@ export async function handleAuth(request: Request, env: AuthEnv, path: string, s
         requireUserVerification: false,
       })
     } catch (e) {
-      return json({ error: `No se pudo verificar la passkey: ${(e as Error).message}` }, 400)
+      return json({ error: passkeyError(e) }, 400)
     }
     if (!verification.verified) return json({ error: 'No se pudo verificar la passkey' }, 400)
     const { credential } = verification.registrationInfo
@@ -186,7 +180,7 @@ export async function handleAuth(request: Request, env: AuthEnv, path: string, s
     if (!ch || !response || typeof response.id !== 'string') return json({ error: 'El reto venció, intenta de nuevo' }, 400)
     const pk = await env.DB.prepare('SELECT id, user_id, public_key, counter, transports FROM passkeys WHERE id = ?')
       .bind(response.id)
-      .first<{ id: string; user_id: UserId; public_key: string; counter: number; transports: string }>()
+      .first<{ id: string; user_id: PersonId; public_key: string; counter: number; transports: string }>()
     if (!pk) {
       await recordFailure(env, ip)
       return json({ error: 'Esta passkey ya no está registrada. Entra con tu contraseña.' }, 401)
@@ -208,7 +202,7 @@ export async function handleAuth(request: Request, env: AuthEnv, path: string, s
       })
     } catch (e) {
       await recordFailure(env, ip, pk.user_id)
-      return json({ error: `No se pudo verificar la passkey: ${(e as Error).message}` }, 401)
+      return json({ error: passkeyError(e) }, 401)
     }
     if (!verification.verified) {
       await recordFailure(env, ip, pk.user_id)
@@ -227,5 +221,5 @@ export async function handleAuth(request: Request, env: AuthEnv, path: string, s
     return json(await me(env, session!.user))
   }
 
-  return json({ error: 'No encontrado' }, 404)
+  return notFound()
 }

@@ -79,7 +79,7 @@ export function Movies() {
       ) : (
         <div className="grid">
           {list.map((m) => {
-            const a = avg([m.ratingJuandi, m.ratingLeli])
+            const a = avg([m.ratingP1, m.ratingP2])
             const meta =
               m.status === 'vista' ? [a !== null ? `★ ${fmtScore(a)}` : null, formatDate(m.watchedOn)].filter(Boolean).join(' · ') : null
             return (

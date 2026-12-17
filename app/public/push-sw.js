@@ -20,7 +20,9 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const url = new URL((event.notification.data && event.notification.data.url) || '/', self.location.origin).href
+  const target = new URL((event.notification.data && event.notification.data.url) || '/', self.location.origin)
+  // Solo se abren rutas de la propia app.
+  const url = target.origin === self.location.origin ? target.href : self.location.origin + '/'
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
       for (const client of list) {

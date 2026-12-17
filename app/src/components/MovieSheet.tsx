@@ -8,16 +8,16 @@ import { PosterSearch } from './PosterSearch'
 import { currentUser, deleteMovie, newMovie, saveMovie } from '../lib/store'
 import { tmdbAvailable } from '../lib/tmdb'
 import { daysAgo, fmtScore, formatDate, today } from '../lib/format'
-import { PEOPLE, STATUS_LABEL, WATCH_PLACES, isWatchPlace, placeLabel, type Movie, type MovieStatus, type Person, type SeenBefore } from '../lib/types'
+import { PEOPLE, ratingKey, STATUS_LABEL, WATCH_PLACES, isWatchPlace, placeLabel, type Movie, type MovieStatus, type Person, type SeenBefore } from '../lib/types'
 
 type Mode = 'view' | 'edit' | 'rate'
 
 /** "Vista por los dos" ⇄ dos interruptores por persona. */
 const seenHas = (s: SeenBefore, p: Person) => s === 'ambos' || s === p
 function toggleSeen(s: SeenBefore, p: Person): SeenBefore {
-  const j = p === 'juandi' ? !seenHas(s, 'juandi') : seenHas(s, 'juandi')
-  const l = p === 'leli' ? !seenHas(s, 'leli') : seenHas(s, 'leli')
-  return j && l ? 'ambos' : j ? 'juandi' : l ? 'leli' : 'nadie'
+  const p1 = p === 'p1' ? !seenHas(s, 'p1') : seenHas(s, 'p1')
+  const p2 = p === 'p2' ? !seenHas(s, 'p2') : seenHas(s, 'p2')
+  return p1 && p2 ? 'ambos' : p1 ? 'p1' : p2 ? 'p2' : 'nadie'
 }
 
 const ideaOf = (rec: Person[]) => (rec.length ? `Idea de ${rec.map((p) => PEOPLE[p]).join(' y ')}` : null)
@@ -158,7 +158,7 @@ export function MovieSheet({
   // ---------- Lectura ----------
   if (mode === 'view') {
     const me = currentUser()
-    const missing = m.status === 'vista' && (me ? m[me === 'leli' ? 'ratingLeli' : 'ratingJuandi'] === null : m.ratingJuandi === null || m.ratingLeli === null)
+    const missing = m.status === 'vista' && (me ? m[ratingKey(me)] === null : m.ratingP1 === null || m.ratingP2 === null)
     return (
       <Sheet title={m.title} onClose={onClose} closeRef={closeRef}>
         <div className="detail-hero">
@@ -177,8 +177,8 @@ export function MovieSheet({
         {m.status === 'vista' && (
           <>
             <div className="scores">
-              <ScoreRow name={PEOPLE.juandi} value={m.ratingJuandi} />
-              <ScoreRow name={PEOPLE.leli} value={m.ratingLeli} />
+              <ScoreRow name={PEOPLE.p1} value={m.ratingP1} />
+              <ScoreRow name={PEOPLE.p2} value={m.ratingP2} />
             </div>
             {(m.watchedOn || m.place) && (
               <div className="meta-line">
@@ -223,8 +223,8 @@ export function MovieSheet({
       <Sheet title="¿Qué tal estuvo?" onClose={onClose} closeRef={closeRef}>
         <WhenField value={m.watchedOn} onChange={(v) => up({ watchedOn: v })} />
         <WhereField value={m.place} onChange={(v) => up({ place: v })} />
-        <StarInput label={PEOPLE.juandi} value={m.ratingJuandi} onChange={(v) => up({ ratingJuandi: v })} />
-        <StarInput label={PEOPLE.leli} value={m.ratingLeli} onChange={(v) => up({ ratingLeli: v })} />
+        <StarInput label={PEOPLE.p1} value={m.ratingP1} onChange={(v) => up({ ratingP1: v })} />
+        <StarInput label={PEOPLE.p2} value={m.ratingP2} onChange={(v) => up({ ratingP2: v })} />
         <div className="sheet-actions">
           <button className="btn block" onClick={() => commit({ ...m, status: 'vista' })}>
             Guardar
@@ -280,8 +280,8 @@ export function MovieSheet({
         <div className="reveal">
           <WhenField value={m.watchedOn} onChange={(v) => up({ watchedOn: v })} />
           <WhereField value={m.place} onChange={(v) => up({ place: v })} />
-          <StarInput label={PEOPLE.juandi} value={m.ratingJuandi} onChange={(v) => up({ ratingJuandi: v })} />
-          <StarInput label={PEOPLE.leli} value={m.ratingLeli} onChange={(v) => up({ ratingLeli: v })} />
+          <StarInput label={PEOPLE.p1} value={m.ratingP1} onChange={(v) => up({ ratingP1: v })} />
+          <StarInput label={PEOPLE.p2} value={m.ratingP2} onChange={(v) => up({ ratingP2: v })} />
           {isNew && (
             <label className="field">
               <span>Notas</span>

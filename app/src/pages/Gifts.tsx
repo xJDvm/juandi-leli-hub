@@ -3,6 +3,7 @@ import { Sheet } from '../components/Sheet'
 import { IconExternal, IconGift, IconPlus } from '../components/icons'
 import { Empty, PageHead } from '../components/ui'
 import { countdown, timeline } from '../lib/dates'
+import { isHttpUrl } from '../lib/format'
 import { currentUser, deleteGift, saveGift, useStore } from '../lib/store'
 import { GIFT_STATUS_LABEL, PEOPLE, otherOf, type Gift, type GiftStatus } from '../lib/types'
 
@@ -20,7 +21,7 @@ function GiftSheet({ gift, isNew, onClose }: { gift: Gift; isNew: boolean; onClo
   const up = (patch: Partial<Gift>) => setG((p) => ({ ...p, ...patch }))
   const closeRef = useRef<(() => void) | null>(null)
   const dismiss = () => (closeRef.current ?? onClose)()
-  const linkOk = !g.link?.trim() || /^https?:\/\//i.test(g.link.trim())
+  const linkOk = !g.link?.trim() || isHttpUrl(g.link)
 
   const save = () => {
     if (!g.title.trim() || !linkOk) return
@@ -67,7 +68,7 @@ function GiftSheet({ gift, isNew, onClose }: { gift: Gift; isNew: boolean; onClo
           {isNew ? 'Agregar' : 'Guardar'}
         </button>
         <div className="links">
-          {!isNew && g.link && (
+          {!isNew && isHttpUrl(g.link) && (
             <a className="link" href={g.link} target="_blank" rel="noreferrer">
               <IconExternal /> Abrir enlace
             </a>

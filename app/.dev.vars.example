@@ -8,3 +8,8 @@ TMDB_TOKEN=
 # Optional. Only needed to try push notifications locally: `npm run gen-vapid`.
 # The matching public key goes in wrangler.jsonc (vars.VAPID_PUBLIC).
 VAPID_PRIVATE_JWK=
+
+# Optional. Enables POST /api/push/admin (send a test notification without a session):
+#   curl -X POST -H "authorization: Bearer <token>" -d '{"user":"p1","title":"Hola"}' <url>/api/push/admin
+# Generate a long random value, e.g. `openssl rand -base64 32`. Without it the route does not exist.
+PUSH_ADMIN_TOKEN=

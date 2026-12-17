@@ -1,13 +1,18 @@
 /** Contraseñas, sesiones, retos de passkey y límite de intentos (sobre D1). */
 
+import type { PersonId } from '../shared/people'
+
 export interface AuthEnv {
   DB: D1Database
 }
 
-export type UserId = 'juandi' | 'leli'
-export const USERS: UserId[] = ['juandi', 'leli']
-
-export const SESSION_COOKIE = 'lj_session'
+/**
+ * Nombre de la cookie de sesión. En HTTPS lleva el prefijo __Host- (el navegador exige Secure,
+ * Path=/ y sin Domain, así ningún subdominio puede fijarla ni leerla); en http://localhost no se puede.
+ */
+const cookieName = (request: Request) => (new URL(request.url).protocol === 'https:' ? '__Host-session' : 'session')
+/** Nombre que usaban las versiones anteriores: se sigue aceptando hasta que esas sesiones venzan (12 h). */
+const LEGACY_COOKIE = 'lj_session'
 const MIN = 60 * 1000
 /** Sin usar la app este tiempo, la sesión vence y se vuelve a pedir Face ID. */
 export const SESSION_IDLE = 30 * MIN
@@ -96,13 +101,13 @@ function readCookie(request: Request, name: string): string | null {
   return null
 }
 
-function cookie(request: Request, value: string, maxAge: number): string {
+function cookie(request: Request, value: string, maxAge: number, name = cookieName(request)): string {
   const secure = new URL(request.url).protocol === 'https:' ? '; Secure' : ''
-  return `${SESSION_COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`
+  return `${name}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`
 }
 
 /** Crea la sesión y devuelve el encabezado Set-Cookie. */
-export async function createSession(env: AuthEnv, request: Request, user: UserId, method: 'password' | 'passkey') {
+export async function createSession(env: AuthEnv, request: Request, user: PersonId, method: 'password' | 'passkey') {
   const token = randomB64(32)
   const now = Date.now()
   await env.DB.batch([
@@ -119,18 +124,18 @@ export async function createSession(env: AuthEnv, request: Request, user: UserId
 }
 
 export interface Session {
-  user: UserId
+  user: PersonId
   tokenHash: string
 }
 
 /** Lee la sesión de la cookie. Cada uso la extiende otros 30 min, sin pasar de 12 h desde que entró. */
 export async function getSession(env: AuthEnv, request: Request): Promise<Session | null> {
-  const token = readCookie(request, SESSION_COOKIE)
+  const token = readCookie(request, cookieName(request)) ?? readCookie(request, LEGACY_COOKIE)
   if (!token || token.length > 100) return null
   const tokenHash = await sha256(token)
   const row = await env.DB.prepare('SELECT user_id, created_at, expires_at FROM sessions WHERE token_hash = ?')
     .bind(tokenHash)
-    .first<{ user_id: UserId; created_at: number; expires_at: number }>()
+    .first<{ user_id: PersonId; created_at: number; expires_at: number }>()
   if (!row) return null
   const now = Date.now()
   if (row.expires_at < now) {
@@ -145,13 +150,14 @@ export async function getSession(env: AuthEnv, request: Request): Promise<Sessio
   return { user: row.user_id, tokenHash }
 }
 
+/** Borra la sesión y devuelve los Set-Cookie que la eliminan del navegador (también la de nombre antiguo). */
 export async function destroySession(env: AuthEnv, request: Request, session: Session | null) {
   if (session) await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(session.tokenHash).run()
-  return cookie(request, '', 0)
+  return [cookie(request, '', 0), cookie(request, '', 0, LEGACY_COOKIE)]
 }
 
 // ---------- Retos WebAuthn ----------
-export async function saveChallenge(env: AuthEnv, challenge: string, kind: 'register' | 'login', user: UserId | null) {
+export async function saveChallenge(env: AuthEnv, challenge: string, kind: 'register' | 'login', user: PersonId | null) {
   const id = randomB64(16)
   const now = Date.now()
   await env.DB.batch([
@@ -172,7 +178,7 @@ export async function takeChallenge(env: AuthEnv, id: unknown, kind: 'register' 
   if (typeof id !== 'string' || id.length > 64) return null
   const row = await env.DB.prepare('DELETE FROM auth_challenges WHERE id = ? AND kind = ? RETURNING challenge, user_id, expires_at')
     .bind(id, kind)
-    .first<{ challenge: string; user_id: UserId | null; expires_at: number }>()
+    .first<{ challenge: string; user_id: PersonId | null; expires_at: number }>()
   if (!row || row.expires_at < Date.now()) return null
   return { challenge: row.challenge, user: row.user_id }
 }

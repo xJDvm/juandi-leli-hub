@@ -3,11 +3,13 @@ import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { COUPLE } from './couple.config.ts'
 
+const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+
 export default defineConfig({
   plugins: [
     react(),
     // Pone el nombre de la app (couple.config.ts) en <title>.
-    { name: 'app-name', transformIndexHtml: (html: string) => html.replaceAll('%APP_NAME%', COUPLE.appName) },
+    { name: 'app-name', transformIndexHtml: (html: string) => html.replaceAll('%APP_NAME%', escapeHtml(COUPLE.appName)) },
     VitePWA({
       // Al haber versión nueva la app muestra un aviso (src/components/UpdatePrompt.tsx)
       // y se actualiza cuando la tocas, en vez de esperar a que la cierres.

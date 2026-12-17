@@ -2,6 +2,9 @@
  * Notificaciones push en este dispositivo.
  * iPhone: solo funcionan con la app instalada ("Agregar a inicio") y iOS 16.4 o superior.
  */
+import { apiFetch } from './http'
+import { STORAGE } from './storage'
+
 export interface PushPrefs {
   added: boolean
   reminders: boolean
@@ -9,7 +12,7 @@ export interface PushPrefs {
 
 export type PushState = 'unsupported' | 'install' | 'denied' | 'off' | 'on'
 
-const PREFS_KEY = 'lj:push:v1'
+const PREFS_KEY = STORAGE.pushPrefs
 
 export const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 export const isStandalone = () =>
@@ -43,9 +46,8 @@ const keyBytes = (b64: string) => {
 }
 
 async function post(path: string, method: string, body?: unknown) {
-  const res = await fetch(`/api/${path}`, {
+  const res = await apiFetch(path, {
     method,
-    credentials: 'same-origin',
     headers: { 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   })

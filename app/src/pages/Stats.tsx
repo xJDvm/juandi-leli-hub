@@ -11,29 +11,29 @@ export function Stats() {
   const s = useMemo(() => {
     const seen = movies.filter((m) => m.status === 'vista')
     const year = String(new Date().getFullYear())
-    const both = seen.filter((m) => m.ratingJuandi !== null && m.ratingLeli !== null)
+    const both = seen.filter((m) => m.ratingP1 !== null && m.ratingP2 !== null)
     const places = new Map<string, number>()
     for (const m of seen) {
       const p = placeLabel(m.place?.trim() || null) || 'Sin lugar'
       places.set(p, (places.get(p) ?? 0) + 1)
     }
     const top = [...seen]
-      .map((m) => ({ m, a: avg([m.ratingJuandi, m.ratingLeli]) }))
+      .map((m) => ({ m, a: avg([m.ratingP1, m.ratingP2]) }))
       .filter((x) => x.a !== null)
       .sort((a, b) => b.a! - a.a!)
       .slice(0, 5)
     const disagreements = both
-      .map((m) => ({ m, d: m.ratingJuandi! - m.ratingLeli! }))
+      .map((m) => ({ m, d: m.ratingP1! - m.ratingP2! }))
       .filter((x) => x.d !== 0)
       .sort((a, b) => Math.abs(b.d) - Math.abs(a.d))
       .slice(0, 5)
-    const agree = both.filter((m) => m.ratingJuandi === m.ratingLeli).length
+    const agree = both.filter((m) => m.ratingP1 === m.ratingP2).length
     return {
       seen: seen.length,
       thisYear: seen.filter((m) => m.watchedOn?.startsWith(year)).length,
       pending: movies.length - seen.length,
-      avgJ: avg(seen.map((m) => m.ratingJuandi)),
-      avgL: avg(seen.map((m) => m.ratingLeli)),
+      avgP1: avg(seen.map((m) => m.ratingP1)),
+      avgP2: avg(seen.map((m) => m.ratingP2)),
       places: [...places.entries()].sort((a, b) => b[1] - a[1]),
       top,
       disagreements,
@@ -75,8 +75,8 @@ export function Stats() {
             <div className="bars">
               {(
                 [
-                  [PEOPLE.juandi, s.avgJ, ''],
-                  [PEOPLE.leli, s.avgL, 'alt'],
+                  [PEOPLE.p1, s.avgP1, ''],
+                  [PEOPLE.p2, s.avgP2, 'alt'],
                 ] as const
               ).map(([name, v, cls]) => (
                 <div className="bar-row" key={name}>
@@ -121,7 +121,7 @@ export function Stats() {
                     <span className="row-main">
                       <strong>{m.title}</strong>
                       <span>
-                        {PEOPLE.juandi} {fmtScore(m.ratingJuandi)} · {PEOPLE.leli} {fmtScore(m.ratingLeli)}
+                        {PEOPLE.p1} {fmtScore(m.ratingP1)} · {PEOPLE.p2} {fmtScore(m.ratingP2)}
                       </span>
                     </span>
                     <span className="row-end accent">{fmtScore(Math.abs(d))}</span>

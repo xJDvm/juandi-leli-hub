@@ -85,7 +85,7 @@ export function HistoryPanel() {
       })
     for (const m of movies)
       if (m.status === 'vista' && m.watchedOn) {
-        const a = avg([m.ratingJuandi, m.ratingLeli])
+        const a = avg([m.ratingP1, m.ratingP2])
         list.push({
           key: `mv-${m.id}`,
           kind: 'movie',
@@ -100,7 +100,7 @@ export function HistoryPanel() {
       }
     for (const p of places)
       if (p.status === 'fuimos' && p.visitedOn) {
-        const a = avg([p.ratingJuandi, p.ratingLeli])
+        const a = avg([p.ratingP1, p.ratingP2])
         list.push({
           key: `pl-${p.id}`,
           kind: 'place',

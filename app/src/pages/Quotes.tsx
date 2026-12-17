@@ -4,7 +4,7 @@ import { IconPlus, IconQuote } from '../components/icons'
 import { Empty, Fab } from '../components/ui'
 import { formatDate, today } from '../lib/format'
 import { currentUser, deleteQuote, saveQuote, useStore } from '../lib/store'
-import { PEOPLE, type Quote, type QuoteAuthor } from '../lib/types'
+import { otherOf, PEOPLE, type Quote, type QuoteAuthor } from '../lib/types'
 
 const AUTHORS: Record<QuoteAuthor, string> = { ...PEOPLE, ambos: 'Los dos' }
 
@@ -17,7 +17,7 @@ function QuoteSheet({ quote, onClose }: { quote: Quote | null; onClose: () => vo
     return {
       id: crypto.randomUUID(),
       text: '',
-      saidBy: me ? (me === 'juandi' ? 'leli' : 'juandi') : null,
+      saidBy: me ? otherOf(me) : null,
       saidOn: today(),
       context: null,
       createdAt: new Date().toISOString(),

@@ -78,7 +78,7 @@ export function Places() {
         <div className="rows">
           {list.map((p) => {
             const Icon = PLACE_ICON[p.kind]
-            const a = avg([p.ratingJuandi, p.ratingLeli])
+            const a = avg([p.ratingP1, p.ratingP2])
             const meta = p.status === 'fuimos' ? [formatDate(p.visitedOn), p.area].filter(Boolean).join(' · ') : p.area
             return (
               <button key={p.id} className="row" onClick={() => setOpen(p)}>

@@ -15,32 +15,17 @@
  *   POST       /api/push/test
  */
 import { COUPLE } from '../couple.config'
+import { otherOf, PERSON_IDS, type PersonId } from '../shared/people'
+import { date, httpUrl, ID, json, notFound, oneOf, readJson, str, type Row } from './http'
 import { sendPush, validEndpoint, type PushEnv } from './push'
 
 export interface SharedEnv extends PushEnv {
   PHOTOS: R2Bucket
 }
 
-type Row = Record<string, unknown>
+/** Nombre que se muestra en los avisos (couple.config.ts). */
+const NAME: Record<PersonId, string> = COUPLE.people
 
-export const PEOPLE = ['juandi', 'leli']
-export const NAME: Record<string, string> = COUPLE.people
-export const other = (user: string) => (user === 'juandi' ? 'leli' : 'juandi')
-
-export const json = (data: unknown, status = 200) =>
-  new Response(JSON.stringify(data), {
-    status,
-    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
-  })
-
-export const str = (v: unknown, max = 2000): string | null =>
-  typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null
-export const date = (v: unknown): string | null => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null)
-const oneOf = (v: unknown, allowed: string[], fallback: string) => (typeof v === 'string' && allowed.includes(v) ? v : fallback)
-const httpUrl = (v: unknown): string | null => {
-  const s = str(v, 500)
-  return s && /^https?:\/\//i.test(s) ? s : null
-}
 const created = (b: Row, now: string) => str(b.createdAt, 40) ?? now
 
 // ---------- Lectura ----------
@@ -92,7 +77,7 @@ export const noteFromRow = (r: Row) => ({
 })
 
 /** Lo que /api/data agrega para estas tablas. Los regalos solo de quien pregunta. */
-export function sharedQueries(db: D1Database, user: string) {
+export function sharedQueries(db: D1Database, user: PersonId) {
   return [
     db.prepare('SELECT * FROM list_items'),
     db.prepare('SELECT * FROM moments'),
@@ -121,7 +106,7 @@ async function exists(db: D1Database, table: string, id: string) {
   return !!(await db.prepare(`SELECT 1 FROM ${table} WHERE id = ?1`).bind(id).first())
 }
 
-async function putList(db: D1Database, id: string, b: Row, user: string): Promise<PutResult> {
+async function putList(db: D1Database, id: string, b: Row, user: PersonId): Promise<PutResult> {
   const text = str(b.text, 200)
   if (!text) return { res: json({ error: 'Falta el texto' }, 400) }
   const isNew = !(await exists(db, 'list_items', id))
@@ -142,7 +127,7 @@ async function putList(db: D1Database, id: string, b: Row, user: string): Promis
   }
 }
 
-async function putMoment(db: D1Database, id: string, b: Row, user: string): Promise<PutResult> {
+async function putMoment(db: D1Database, id: string, b: Row, user: PersonId): Promise<PutResult> {
   const title = str(b.title, 160)
   const on = date(b.happenedOn)
   if (!title || !on) return { res: json({ error: 'Falta el título o la fecha' }, 400) }
@@ -163,9 +148,9 @@ async function putMoment(db: D1Database, id: string, b: Row, user: string): Prom
   }
 }
 
-const GIFT_STATUS = ['idea', 'comprado', 'dado']
+const GIFT_STATUS = ['idea', 'comprado', 'dado'] as const
 
-async function putGift(db: D1Database, id: string, b: Row, user: string): Promise<PutResult> {
+async function putGift(db: D1Database, id: string, b: Row, user: PersonId): Promise<PutResult> {
   const title = str(b.title, 160)
   if (!title) return { res: json({ error: 'Falta la idea' }, 400) }
   const now = new Date().toISOString()
@@ -183,7 +168,7 @@ async function putGift(db: D1Database, id: string, b: Row, user: string): Promis
   return { res: json({ ok: true, updatedAt: now }) }
 }
 
-async function putNote(db: D1Database, id: string, b: Row, user: string): Promise<PutResult> {
+async function putNote(db: D1Database, id: string, b: Row, user: PersonId): Promise<PutResult> {
   const row = await db.prepare('SELECT * FROM love_notes WHERE id = ?1').bind(id).first<Row>()
   const now = new Date().toISOString()
   if (row) {
@@ -197,7 +182,7 @@ async function putNote(db: D1Database, id: string, b: Row, user: string): Promis
   if (!text) return { res: json({ error: 'Falta el mensaje' }, 400) }
   await db
     .prepare('INSERT INTO love_notes (id, text, from_user, to_user, read_at, created_at) VALUES (?1, ?2, ?3, ?4, NULL, ?5)')
-    .bind(id, text, user, other(user), created(b, now))
+    .bind(id, text, user, otherOf(user), created(b, now))
     .run()
   return { res: json({ ok: true }), push: { title: `${NAME[user]} pensó en ti`, body: text, url: '/', tag: 'nota' } }
 }
@@ -206,7 +191,7 @@ async function putNote(db: D1Database, id: string, b: Row, user: string): Promis
 const OWNER = /^(movie|place|date|moment|poster):[\w-]{1,64}$/
 const MAX_PHOTO = 4 * 1024 * 1024
 
-async function uploadPhoto(env: SharedEnv, id: string, request: Request, user: string) {
+async function uploadPhoto(env: SharedEnv, id: string, request: Request, user: PersonId) {
   const form = await request.formData().catch(() => null)
   const owner = form?.get('owner')
   const full = form?.get('full')
@@ -214,7 +199,8 @@ async function uploadPhoto(env: SharedEnv, id: string, request: Request, user: s
   if (typeof owner !== 'string' || !OWNER.test(owner) || !(full instanceof File) || !(thumb instanceof File)) {
     return json({ error: 'Foto inválida' }, 400)
   }
-  if (full.size > MAX_PHOTO || thumb.size > MAX_PHOTO || !full.type.startsWith('image/')) return json({ error: 'La foto es muy pesada' }, 413)
+  if (!full.type.startsWith('image/') || !thumb.type.startsWith('image/')) return json({ error: 'Foto inválida' }, 400)
+  if (full.size > MAX_PHOTO || thumb.size > MAX_PHOTO) return json({ error: 'La foto es muy pesada' }, 413)
   const count = await env.DB.prepare('SELECT COUNT(*) AS n FROM photos WHERE owner = ?1').bind(owner).first<{ n: number }>()
   if ((count?.n ?? 0) >= 12) return json({ error: 'Máximo 12 fotos por recuerdo' }, 400)
   const meta = { httpMetadata: { contentType: 'image/jpeg' } }
@@ -231,21 +217,24 @@ async function uploadPhoto(env: SharedEnv, id: string, request: Request, user: s
 }
 
 async function getPhoto(env: SharedEnv, id: string, size: string) {
-  if (size !== 'full' && size !== 'thumb') return json({ error: 'No encontrado' }, 404)
+  if (size !== 'full' && size !== 'thumb') return notFound()
   const obj = await env.PHOTOS.get(`${id}/${size}.jpg`)
-  if (!obj) return json({ error: 'No encontrado' }, 404)
+  if (!obj) return notFound()
   return new Response(obj.body, {
     headers: {
       'content-type': 'image/jpeg',
       // Privada (requiere sesión) pero inmutable: el id nunca cambia de imagen.
       'cache-control': 'private, max-age=31536000, immutable',
+      // Se sirve siempre como imagen, nunca como documento.
+      'x-content-type-options': 'nosniff',
+      'content-security-policy': "default-src 'none'; sandbox",
       etag: obj.httpEtag,
     },
   })
 }
 
 // ---------- Push ----------
-async function savePushSubscription(env: SharedEnv, b: Row, user: string) {
+async function savePushSubscription(env: SharedEnv, b: Row, user: PersonId) {
   const sub = b.subscription as { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } } | undefined
   const p256dh = str(sub?.keys?.p256dh, 200)
   const auth = str(sub?.keys?.auth, 100)
@@ -267,11 +256,11 @@ async function savePushSubscription(env: SharedEnv, b: Row, user: string) {
  * no dependen de que la sesión siga abierta.
  */
 export async function renewPushSubscription(request: Request, env: SharedEnv): Promise<Response> {
-  const b = ((await request.json().catch(() => ({}))) ?? {}) as Row
+  const b = (await readJson(request)) ?? {}
   const sub = b.subscription as { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } } | undefined
   const p256dh = str(sub?.keys?.p256dh, 200)
   const auth = str(sub?.keys?.auth, 100)
-  if (!sub || !validEndpoint(sub.endpoint) || !p256dh || !auth || typeof b.oldEndpoint !== 'string') {
+  if (!sub || !validEndpoint(sub.endpoint) || !p256dh || !auth || typeof b.oldEndpoint !== 'string' || b.oldEndpoint.length > 1000) {
     return json({ error: 'Suscripción inválida' }, 400)
   }
   const old = await env.DB.prepare('SELECT user, prefs FROM push_subscriptions WHERE endpoint = ?1').bind(b.oldEndpoint).first<{ user: string; prefs: string }>()
@@ -287,14 +276,13 @@ export async function renewPushSubscription(request: Request, env: SharedEnv): P
 }
 
 // ---------- Router ----------
-const PUTS: Record<string, (db: D1Database, id: string, b: Row, user: string) => Promise<PutResult>> = {
+const PUTS: Record<string, (db: D1Database, id: string, b: Row, user: PersonId) => Promise<PutResult>> = {
   list: putList,
   moments: putMoment,
   gifts: putGift,
   notes: putNote,
 }
 const DELETES: Record<string, string> = { list: 'list_items', moments: 'moments', gifts: 'gifts' }
-const ID = /^[\w-]{1,64}$/
 
 /** Devuelve null si la ruta no es de este módulo. */
 export async function handleShared(
@@ -302,16 +290,16 @@ export async function handleShared(
   env: SharedEnv,
   ctx: ExecutionContext,
   parts: string[],
-  user: string,
+  user: PersonId,
 ): Promise<Response | null> {
   const [resource, id, sub] = parts
   const method = request.method
 
   if (resource === 'push') {
     if (id === 'key' && method === 'GET') return json({ key: env.VAPID_PUBLIC ?? null })
-    if (!id && method === 'PUT') return savePushSubscription(env, ((await request.json().catch(() => ({}))) ?? {}) as Row, user)
+    if (!id && method === 'PUT') return savePushSubscription(env, (await readJson(request)) ?? {}, user)
     if (id === 'remove' && method === 'POST') {
-      const b = ((await request.json().catch(() => ({}))) ?? {}) as Row
+      const b = (await readJson(request)) ?? {}
       if (typeof b.endpoint === 'string') {
         await env.DB.prepare('DELETE FROM push_subscriptions WHERE endpoint = ?1 AND user = ?2').bind(b.endpoint, user).run()
       }
@@ -321,7 +309,7 @@ export async function handleShared(
       const sent = await sendPush(env, [user], 'added', { title: 'Así se ven los avisos', body: 'Funcionan en este dispositivo.', url: '/', tag: 'prueba' })
       return json({ ok: true, sent: sent.length })
     }
-    return json({ error: 'No encontrado' }, 404)
+    return notFound()
   }
 
   if (resource === 'photos' && id && ID.test(id)) {
@@ -332,17 +320,17 @@ export async function handleShared(
       await env.DB.prepare('DELETE FROM photos WHERE id = ?1').bind(id).run()
       return json({ ok: true })
     }
-    return json({ error: 'No encontrado' }, 404)
+    return notFound()
   }
 
   if (!resource || !Object.hasOwn(PUTS, resource)) return null
-  if (!id || !ID.test(id)) return json({ error: 'No encontrado' }, 404)
+  if (!id || !ID.test(id)) return notFound()
 
   if (method === 'PUT') {
-    const body = (await request.json().catch(() => null)) as Row | null
-    if (!body || typeof body !== 'object') return json({ error: 'JSON inválido' }, 400)
+    const body = await readJson(request)
+    if (!body) return json({ error: 'JSON inválido' }, 400)
     const { res, push } = await PUTS[resource](env.DB, id, body, user)
-    if (push) ctx.waitUntil(sendPush(env, [other(user)], 'added', push))
+    if (push) ctx.waitUntil(sendPush(env, [otherOf(user)], 'added', push))
     return res
   }
   if (method === 'DELETE' && Object.hasOwn(DELETES, resource)) {
@@ -353,7 +341,7 @@ export async function handleShared(
     if (table === 'moments') await deletePhotosOf(env, `moment:${id}`)
     return json({ ok: true })
   }
-  return json({ error: 'No encontrado' }, 404)
+  return notFound()
 }
 
 export async function deletePhotosOf(env: SharedEnv, owner: string) {
@@ -404,7 +392,7 @@ export async function sendReminders(env: SharedEnv, now = Date.now()) {
         : r.kind === 'aniversario' && years > 0
           ? `Cumplen ${years} ${years === 1 ? 'año' : 'años'}`
           : (str(r.notes, 120) ?? undefined)
-    await sendPush(env, PEOPLE, 'reminders', { title: `${WHEN[days]}: ${r.title}`, body, url: '/nosotros', tag: `fecha-${r.id}` })
+    await sendPush(env, [...PERSON_IDS], 'reminders', { title: `${WHEN[days]}: ${r.title}`, body, url: '/nosotros', tag: `fecha-${r.id}` })
     sent++
   }
   // El registro solo necesita unos días de memoria.
@@ -413,7 +401,7 @@ export async function sendReminders(env: SharedEnv, now = Date.now()) {
 }
 
 /** Aviso al otro cuando se agrega algo en las tablas de siempre (películas, lugares…). */
-export function addedPush(resource: string, b: Row, user: string) {
+export function addedPush(resource: string, b: Row, user: PersonId) {
   const n = NAME[user]
   switch (resource) {
     case 'movies':

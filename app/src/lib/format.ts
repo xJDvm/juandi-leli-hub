@@ -45,3 +45,6 @@ export function avg(nums: (number | null)[]): number | null {
   const v = nums.filter((n): n is number => n !== null)
   return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null
 }
+
+/** Solo enlaces http(s): nunca javascript:, data:… (el servidor aplica la misma regla). */
+export const isHttpUrl = (s: string | null | undefined): s is string => !!s && /^https?:\/\//i.test(s.trim())

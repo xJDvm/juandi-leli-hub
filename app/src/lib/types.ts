@@ -1,6 +1,10 @@
 import { COUPLE } from '../../couple.config'
+import type { PersonId } from '../../shared/people'
 
-export type Person = 'juandi' | 'leli'
+export { otherOf, PERSON_IDS, ratingKey, type RatingKey } from '../../shared/people'
+
+/** Una de las dos personas: 'p1' o 'p2' (ver shared/people.ts). */
+export type Person = PersonId
 
 /** Nombres que se muestran (se configuran en couple.config.ts). */
 export const PEOPLE: Record<Person, string> = COUPLE.people
@@ -14,12 +18,12 @@ export const STATUS_LABEL: Record<MovieStatus, string> = {
 }
 
 /** Quién la había visto antes. */
-export type SeenBefore = 'nadie' | 'juandi' | 'leli' | 'ambos'
+export type SeenBefore = 'nadie' | Person | 'ambos'
 
 export const SEEN_LABEL: Record<SeenBefore, string> = {
   nadie: 'Nunca vista',
-  juandi: `Vista por ${COUPLE.people.juandi}`,
-  leli: `Vista por ${COUPLE.people.leli}`,
+  p1: `Vista por ${PEOPLE.p1}`,
+  p2: `Vista por ${PEOPLE.p2}`,
   ambos: 'Vista por los dos',
 }
 
@@ -30,8 +34,8 @@ export interface Movie {
   seenBefore: SeenBefore
   watchedOn: string | null // YYYY-MM-DD
   place: string | null
-  ratingJuandi: number | null // 0–5
-  ratingLeli: number | null // 0–5
+  ratingP1: number | null // 0–5
+  ratingP2: number | null // 0–5
   recommendedBy: Person[]
   notes: string | null
   posterUrl: string | null
@@ -62,8 +66,8 @@ export interface Quote {
  */
 export const WATCH_PLACES = [
   { id: 'cine', label: 'Cine' },
-  { id: 'casa_leli', label: `Casa de ${COUPLE.people.leli}` },
-  { id: 'casa_juandi', label: `Casa de ${COUPLE.people.juandi}` },
+  { id: 'casa_p2', label: `Casa de ${PEOPLE.p2}` },
+  { id: 'casa_p1', label: `Casa de ${PEOPLE.p1}` },
 ] as const
 export const isWatchPlace = (p: string | null) => WATCH_PLACES.some((x) => x.id === p)
 export const placeLabel = (p: string | null) => (p ? (WATCH_PLACES.find((x) => x.id === p)?.label ?? p) : '')
@@ -121,8 +125,8 @@ export interface Place {
   area: string | null
   link: string | null
   visitedOn: string | null
-  ratingJuandi: number | null
-  ratingLeli: number | null
+  ratingP1: number | null
+  ratingP2: number | null
   recommendedBy: Person[]
   notes: string | null
   /** Quién lo agregó (lo pone el servidor; los registros viejos no tienen). */
@@ -189,5 +193,3 @@ export interface LoveNote {
   readAt: string | null
   createdAt: string
 }
-
-export const otherOf = (p: Person): Person => (p === 'juandi' ? 'leli' : 'juandi')

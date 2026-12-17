@@ -4,8 +4,8 @@ import { Sheet } from './Sheet'
 import { StarInput, Stars } from './StarRating'
 import { IconCalendar, IconCup, IconExternal, IconFork, IconGlass, IconPin, IconPlane, IconTree } from './icons'
 import { currentUser, deletePlace, newPlace, notify, saveDate, savePlace } from '../lib/store'
-import { fmtScore, formatDate, today } from '../lib/format'
-import { PEOPLE, PLACE_KIND_LABEL, type Person, type Place, type PlaceKind } from '../lib/types'
+import { fmtScore, formatDate, isHttpUrl, today } from '../lib/format'
+import { PEOPLE, PLACE_KIND_LABEL, ratingKey, type Person, type Place, type PlaceKind } from '../lib/types'
 
 export const PLACE_ICON: Record<PlaceKind, () => ReactNode> = {
   restaurante: IconFork,
@@ -18,7 +18,7 @@ export const PLACE_ICON: Record<PlaceKind, () => ReactNode> = {
 
 /** El enlace guardado o, si no hay, una búsqueda en Google Maps con el nombre y la zona. */
 export const mapsUrl = (p: Pick<Place, 'name' | 'area' | 'link'>) =>
-  p.link ?? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([p.name, p.area].filter(Boolean).join(', '))}`
+  isHttpUrl(p.link) ? p.link : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([p.name, p.area].filter(Boolean).join(', '))}`
 
 type Mode = 'view' | 'edit' | 'visit' | 'plan'
 
@@ -58,7 +58,7 @@ export function PlaceSheet({ place, onClose }: { place: Place | null; onClose: (
   const up = (patch: Partial<Place>) => setP((prev) => ({ ...prev, ...patch }))
   const closeRef = useRef<(() => void) | null>(null)
   const dismiss = () => (closeRef.current ?? onClose)()
-  const linkOk = !p.link?.trim() || /^https?:\/\//i.test(p.link.trim())
+  const linkOk = !p.link?.trim() || isHttpUrl(p.link)
 
   const toggleRec = (who: Person) =>
     up({ recommendedBy: p.recommendedBy.includes(who) ? p.recommendedBy.filter((x) => x !== who) : [...p.recommendedBy, who] })
@@ -92,7 +92,7 @@ export function PlaceSheet({ place, onClose }: { place: Place | null; onClose: (
   // ---------- Lectura ----------
   if (mode === 'view') {
     const me = currentUser()
-    const missing = p.status === 'fuimos' && (me ? p[me === 'leli' ? 'ratingLeli' : 'ratingJuandi'] === null : p.ratingJuandi === null || p.ratingLeli === null)
+    const missing = p.status === 'fuimos' && (me ? p[ratingKey(me)] === null : p.ratingP1 === null || p.ratingP2 === null)
     const idea = p.recommendedBy.length ? `Idea de ${p.recommendedBy.map((w) => PEOPLE[w]).join(' y ')}` : null
     return (
       <Sheet title={p.name} onClose={onClose} closeRef={closeRef}>
@@ -103,8 +103,8 @@ export function PlaceSheet({ place, onClose }: { place: Place | null; onClose: (
         {p.status === 'fuimos' && (
           <>
             <div className="scores">
-              <ScoreRow name={PEOPLE.juandi} value={p.ratingJuandi} />
-              <ScoreRow name={PEOPLE.leli} value={p.ratingLeli} />
+              <ScoreRow name={PEOPLE.p1} value={p.ratingP1} />
+              <ScoreRow name={PEOPLE.p2} value={p.ratingP2} />
             </div>
             {p.visitedOn && (
               <div className="meta-line">
@@ -127,7 +127,7 @@ export function PlaceSheet({ place, onClose }: { place: Place | null; onClose: (
             </button>
           )}
           <a className="btn ghost block" href={mapsUrl(p)} target="_blank" rel="noreferrer">
-            <IconExternal /> {p.link ? 'Abrir enlace' : 'Abrir en Maps'}
+            <IconExternal /> {isHttpUrl(p.link) ? 'Abrir enlace' : 'Abrir en Maps'}
           </a>
           <div className="links">
             {p.status === 'por_ir' && (
@@ -170,8 +170,8 @@ export function PlaceSheet({ place, onClose }: { place: Place | null; onClose: (
           <span>Cuándo</span>
           <input className="input" type="date" value={p.visitedOn ?? ''} onChange={(e) => up({ visitedOn: e.target.value || null })} />
         </label>
-        <StarInput label={PEOPLE.juandi} value={p.ratingJuandi} onChange={(v) => up({ ratingJuandi: v })} />
-        <StarInput label={PEOPLE.leli} value={p.ratingLeli} onChange={(v) => up({ ratingLeli: v })} />
+        <StarInput label={PEOPLE.p1} value={p.ratingP1} onChange={(v) => up({ ratingP1: v })} />
+        <StarInput label={PEOPLE.p2} value={p.ratingP2} onChange={(v) => up({ ratingP2: v })} />
         <div className="sheet-actions">
           <button className="btn block" onClick={() => commit({ ...p, status: 'fuimos' })}>
             Guardar
@@ -213,8 +213,8 @@ export function PlaceSheet({ place, onClose }: { place: Place | null; onClose: (
             <span>Cuándo fueron</span>
             <input className="input" type="date" value={p.visitedOn ?? ''} onChange={(e) => up({ visitedOn: e.target.value || null })} />
           </label>
-          <StarInput label={PEOPLE.juandi} value={p.ratingJuandi} onChange={(v) => up({ ratingJuandi: v })} />
-          <StarInput label={PEOPLE.leli} value={p.ratingLeli} onChange={(v) => up({ ratingLeli: v })} />
+          <StarInput label={PEOPLE.p1} value={p.ratingP1} onChange={(v) => up({ ratingP1: v })} />
+          <StarInput label={PEOPLE.p2} value={p.ratingP2} onChange={(v) => up({ ratingP2: v })} />
         </>
       )}
 

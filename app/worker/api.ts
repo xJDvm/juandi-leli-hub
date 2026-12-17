@@ -1,6 +1,6 @@
 /**
  * API de datos de la pareja (Worker + D1).
- * La sesión ya la validó worker/index.ts: aquí solo llegan ustedes dos.
+ * La sesión ya la validó worker/index.ts: aquí solo llegan las dos personas de la instancia.
  *
  *   GET    /api/data           → { movies, quotes, wheels, dates, places }
  *   PUT    /api/movies/:id     → crea o actualiza
@@ -16,7 +16,9 @@
  *   GET    /api/tmdb?q=titulo → búsqueda en TMDB (el token queda en el servidor)
  *   …y lo de worker/shared.ts (lista, recuerdos, fotos, regalos, notas, push).
  */
-import { addedPush, deletePhotosOf, handleShared, other, sharedData, sharedQueries, type SharedEnv } from './shared'
+import { otherOf, PERSON_IDS, type PersonId } from '../shared/people'
+import { date, httpUrl, ID, internalError, json, notFound, num, oneOf, rating, readJson, str, type Row } from './http'
+import { addedPush, deletePhotosOf, handleShared, sharedData, sharedQueries, type SharedEnv } from './shared'
 import { sendPush } from './push'
 import { searchPosters } from './posters'
 
@@ -24,32 +26,16 @@ export interface Env extends SharedEnv {
   TMDB_TOKEN?: string
 }
 
-type Row = Record<string, unknown>
+const STATUS = ['por_ver', 'viendo', 'vista'] as const
+const SEEN = ['nadie', ...PERSON_IDS, 'ambos'] as const
+const AUTHORS = [...PERSON_IDS, 'ambos'] as const
+const DATE_KINDS = ['aniversario', 'cumple', 'plan', 'otro'] as const
+const PLACE_KINDS = ['restaurante', 'cafe', 'bar', 'paseo', 'viaje', 'otro'] as const
+const PLACE_STATUS = ['por_ir', 'fuimos'] as const
 
-const STATUS = ['por_ver', 'viendo', 'vista']
-const SEEN = ['nadie', 'juandi', 'leli', 'ambos']
-const PEOPLE = ['juandi', 'leli']
-const AUTHORS = ['juandi', 'leli', 'ambos']
-const DATE_KINDS = ['aniversario', 'cumple', 'plan', 'otro']
-const PLACE_KINDS = ['restaurante', 'cafe', 'bar', 'paseo', 'viaje', 'otro']
-const PLACE_STATUS = ['por_ir', 'fuimos']
-
-const json = (data: unknown, status = 200) =>
-  new Response(JSON.stringify(data), {
-    status,
-    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
-  })
-
-const str = (v: unknown, max = 2000): string | null =>
-  typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null
-const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null)
-const date = (v: unknown): string | null => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null)
-const oneOf = <T extends string>(v: unknown, allowed: string[], fallback: T | null): T | null =>
-  typeof v === 'string' && allowed.includes(v) ? (v as T) : fallback
-const rating = (v: unknown): number | null => {
-  const n = num(v)
-  return n === null ? null : Math.min(5, Math.max(0, n))
-}
+/** Quién la recomendó: arreglo JSON de personas, sin repetidos ni valores desconocidos. */
+const recommendedBy = (v: unknown) =>
+  JSON.stringify(Array.isArray(v) ? [...new Set(v.filter((p): p is PersonId => (PERSON_IDS as readonly unknown[]).includes(p)))] : [])
 
 const movieFromRow = (r: Row) => ({
   id: r.id,
@@ -58,8 +44,8 @@ const movieFromRow = (r: Row) => ({
   seenBefore: r.seen_before,
   watchedOn: r.watched_on,
   place: r.place,
-  ratingJuandi: r.rating_juandi,
-  ratingLeli: r.rating_leli,
+  ratingP1: r.rating_p1,
+  ratingP2: r.rating_p2,
   recommendedBy: JSON.parse((r.recommended_by as string) || '[]'),
   notes: r.notes,
   posterUrl: r.poster_url,
@@ -87,24 +73,24 @@ async function searchTmdb(env: Env, query: string) {
   try {
     return json(await searchPosters(env.TMDB_TOKEN, query, env.VAPID_SUBJECT))
   } catch (e) {
-    return json({ error: e instanceof Error ? e.message : 'No se pudo buscar' }, 502)
+    console.error(e)
+    return json({ error: 'No se pudo buscar' }, 502)
   }
 }
 
-async function putMovie(db: D1Database, id: string, b: Row, user: string) {
+async function putMovie(db: D1Database, id: string, b: Row, user: PersonId) {
   const title = str(b.title, 300)
   if (!title) return json({ error: 'Falta el título' }, 400)
-  const rec = Array.isArray(b.recommendedBy) ? b.recommendedBy.filter((p) => PEOPLE.includes(p as string)) : []
   const now = new Date().toISOString()
   await db
     .prepare(
-      `INSERT INTO movies (id, title, status, seen_before, watched_on, place, rating_juandi, rating_leli,
+      `INSERT INTO movies (id, title, status, seen_before, watched_on, place, rating_p1, rating_p2,
          recommended_by, notes, poster_url, tmdb_id, year, overview, created_at, updated_at, created_by)
        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)
        ON CONFLICT(id) DO UPDATE SET
          title = excluded.title, status = excluded.status, seen_before = excluded.seen_before,
-         watched_on = excluded.watched_on, place = excluded.place, rating_juandi = excluded.rating_juandi,
-         rating_leli = excluded.rating_leli, recommended_by = excluded.recommended_by, notes = excluded.notes,
+         watched_on = excluded.watched_on, place = excluded.place, rating_p1 = excluded.rating_p1,
+         rating_p2 = excluded.rating_p2, recommended_by = excluded.recommended_by, notes = excluded.notes,
          poster_url = excluded.poster_url, tmdb_id = excluded.tmdb_id, year = excluded.year,
          overview = excluded.overview, updated_at = excluded.updated_at`,
     )
@@ -115,9 +101,9 @@ async function putMovie(db: D1Database, id: string, b: Row, user: string) {
       oneOf(b.seenBefore, SEEN, 'nadie'),
       date(b.watchedOn),
       str(b.place, 100),
-      rating(b.ratingJuandi),
-      rating(b.ratingLeli),
-      JSON.stringify([...new Set(rec)]),
+      rating(b.ratingP1),
+      rating(b.ratingP2),
+      recommendedBy(b.recommendedBy),
       str(b.notes, 5000),
       str(b.posterUrl, 500),
       num(b.tmdbId),
@@ -131,7 +117,7 @@ async function putMovie(db: D1Database, id: string, b: Row, user: string) {
   return json({ ok: true, updatedAt: now })
 }
 
-async function putQuote(db: D1Database, id: string, b: Row, user: string) {
+async function putQuote(db: D1Database, id: string, b: Row, user: PersonId) {
   const text = str(b.text, 1000)
   if (!text) return json({ error: 'Falta la frase' }, 400)
   const now = new Date().toISOString()
@@ -185,7 +171,7 @@ const dateFromRow = (r: Row) => ({
   updatedAt: r.updated_at,
 })
 
-async function putDate(db: D1Database, id: string, b: Row, user: string) {
+async function putDate(db: D1Database, id: string, b: Row, user: PersonId) {
   const title = str(b.title, 120)
   const d = date(b.date)
   if (!title || !d) return json({ error: 'Falta el nombre o la fecha' }, 400)
@@ -210,8 +196,8 @@ const placeFromRow = (r: Row) => ({
   area: r.area,
   link: r.link,
   visitedOn: r.visited_on,
-  ratingJuandi: r.rating_juandi,
-  ratingLeli: r.rating_leli,
+  ratingP1: r.rating_p1,
+  ratingP2: r.rating_p2,
   recommendedBy: JSON.parse((r.recommended_by as string) || '[]'),
   notes: r.notes,
   createdBy: r.created_by ?? null,
@@ -219,24 +205,18 @@ const placeFromRow = (r: Row) => ({
   updatedAt: r.updated_at,
 })
 
-const httpUrl = (v: unknown): string | null => {
-  const s = str(v, 500)
-  return s && /^https?:\/\//i.test(s) ? s : null
-}
-
-async function putPlace(db: D1Database, id: string, b: Row, user: string) {
+async function putPlace(db: D1Database, id: string, b: Row, user: PersonId) {
   const name = str(b.name, 160)
   if (!name) return json({ error: 'Falta el nombre' }, 400)
-  const rec = Array.isArray(b.recommendedBy) ? b.recommendedBy.filter((p) => PEOPLE.includes(p as string)) : []
   const now = new Date().toISOString()
   await db
     .prepare(
-      `INSERT INTO places (id, name, kind, status, area, link, visited_on, rating_juandi, rating_leli,
+      `INSERT INTO places (id, name, kind, status, area, link, visited_on, rating_p1, rating_p2,
          recommended_by, notes, created_at, updated_at, created_by)
        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)
        ON CONFLICT(id) DO UPDATE SET name = excluded.name, kind = excluded.kind, status = excluded.status,
          area = excluded.area, link = excluded.link, visited_on = excluded.visited_on,
-         rating_juandi = excluded.rating_juandi, rating_leli = excluded.rating_leli,
+         rating_p1 = excluded.rating_p1, rating_p2 = excluded.rating_p2,
          recommended_by = excluded.recommended_by, notes = excluded.notes, updated_at = excluded.updated_at`,
     )
     .bind(
@@ -247,9 +227,9 @@ async function putPlace(db: D1Database, id: string, b: Row, user: string) {
       str(b.area, 120),
       httpUrl(b.link),
       date(b.visitedOn),
-      rating(b.ratingJuandi),
-      rating(b.ratingLeli),
-      JSON.stringify([...new Set(rec)]),
+      rating(b.ratingP1),
+      rating(b.ratingP2),
+      recommendedBy(b.recommendedBy),
       str(b.notes, 5000),
       str(b.createdAt, 40) ?? now,
       now,
@@ -259,19 +239,22 @@ async function putPlace(db: D1Database, id: string, b: Row, user: string) {
   return json({ ok: true, updatedAt: now })
 }
 
-const TABLES: Record<string, string> = {
-  movies: 'movies',
-  quotes: 'quotes',
-  wheels: 'wheels',
-  dates: 'special_dates',
-  places: 'places',
+type Put = (db: D1Database, id: string, b: Row, user: PersonId) => Promise<Response>
+
+/** Recurso de la URL → tabla y función que guarda. */
+const RESOURCES: Record<string, { table: string; put: Put }> = {
+  movies: { table: 'movies', put: putMovie },
+  quotes: { table: 'quotes', put: putQuote },
+  wheels: { table: 'wheels', put: (db, id, b) => putWheel(db, id, b) },
+  dates: { table: 'special_dates', put: putDate },
+  places: { table: 'places', put: putPlace },
 }
 
-/** `parts` es la ruta sin /api: ["movies", ":id"], ["data"]… */
+/** Fotos de cada registro (owner "<tipo>:<id>"); una película además puede tener portada propia ("poster:<id>"). */
 const PHOTO_OWNER: Record<string, string> = { movies: 'movie', places: 'place', dates: 'date' }
-/** Portada subida desde el teléfono (owner "poster:<id>"). */
 
-export async function handleApi(request: Request, env: Env, ctx: ExecutionContext, parts: string[], user: string): Promise<Response> {
+/** `parts` es la ruta sin /api: ["movies", ":id"], ["data"]… */
+export async function handleApi(request: Request, env: Env, ctx: ExecutionContext, parts: string[], user: PersonId): Promise<Response> {
   const [resource, id] = parts
   const method = request.method
 
@@ -302,34 +285,28 @@ export async function handleApi(request: Request, env: Env, ctx: ExecutionContex
       return searchTmdb(env, new URL(request.url).searchParams.get('q') ?? '')
     }
 
-    if (resource && Object.hasOwn(TABLES, resource) && id && /^[\w-]{1,64}$/.test(id)) {
+    if (resource && Object.hasOwn(RESOURCES, resource) && id && ID.test(id)) {
+      const { table, put } = RESOURCES[resource]
       if (method === 'PUT') {
-        const body = (await request.json().catch(() => null)) as Row | null
-        if (!body || typeof body !== 'object') return json({ error: 'JSON inválido' }, 400)
-        if (resource === 'wheels') return putWheel(env.DB, id, body)
-        const isNew = !(await env.DB.prepare(`SELECT 1 FROM ${TABLES[resource]} WHERE id = ?1`).bind(id).first())
-        const res =
-          resource === 'dates'
-            ? await putDate(env.DB, id, body, user)
-            : resource === 'places'
-              ? await putPlace(env.DB, id, body, user)
-              : resource === 'movies'
-                ? await putMovie(env.DB, id, body, user)
-                : await putQuote(env.DB, id, body, user)
+        const body = await readJson(request)
+        if (!body) return json({ error: 'JSON inválido' }, 400)
+        const isNew = !(await env.DB.prepare(`SELECT 1 FROM ${table} WHERE id = ?1`).bind(id).first())
+        const res = await put(env.DB, id, body, user)
+        // Las ruedas de la ruleta no avisan (addedPush devuelve null).
         const push = isNew && res.ok ? addedPush(resource, body, user) : null
-        if (push) ctx.waitUntil(sendPush(env, [other(user)], 'added', push))
+        if (push) ctx.waitUntil(sendPush(env, [otherOf(user)], 'added', push))
         return res
       }
       if (method === 'DELETE') {
-        await env.DB.prepare(`DELETE FROM ${TABLES[resource]} WHERE id = ?1`).bind(id).run()
+        await env.DB.prepare(`DELETE FROM ${table} WHERE id = ?1`).bind(id).run()
         if (PHOTO_OWNER[resource]) await deletePhotosOf(env, `${PHOTO_OWNER[resource]}:${id}`)
         if (resource === 'movies') await deletePhotosOf(env, `poster:${id}`)
         return json({ ok: true })
       }
     }
 
-    return json({ error: 'No encontrado' }, 404)
+    return notFound()
   } catch (e) {
-    return json({ error: e instanceof Error ? e.message : 'Error interno' }, 500)
+    return internalError(e)
   }
 }
