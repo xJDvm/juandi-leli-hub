@@ -5,9 +5,9 @@ import { IconDice, IconPin, IconPlus } from '../components/icons'
 import { Empty, PageHead } from '../components/ui'
 import { avg, fmtScore, formatDate } from '../lib/format'
 import { useStore } from '../lib/store'
-import { PLACE_KIND_LABEL, type Place, type PlaceKind } from '../lib/types'
+import { PLACE_KIND_LABEL, type Place, type PlaceKind, type PlaceStatus } from '../lib/types'
 
-type Tab = 'por_ir' | 'fuimos'
+type Tab = PlaceStatus
 /** Los filtros por tipo solo aparecen cuando la pestaña ya tiene varios lugares. */
 const FILTER_FROM = 6
 
@@ -33,6 +33,12 @@ export function Places() {
   const switchTab = (t: Tab) => {
     setTab(t)
     setKind(null)
+  }
+
+  /** Lleva a la pestaña donde quedó el lugar y quita el filtro si lo ocultaría. */
+  const showSaved = (p: Place) => {
+    setTab(p.status)
+    if (p.status !== tab || p.kind !== kind) setKind(null)
   }
 
   return (
@@ -72,7 +78,7 @@ export function Places() {
         tab === 'por_ir' ? (
           <Empty icon={<IconPin />} text="Anoten ese restaurante, café o viaje que tienen pendiente." action="Agregar lugar" onAction={() => setOpen('new')} />
         ) : (
-          <Empty icon={<IconPin />} text="Cuando vayan a uno, márquenlo como “Ya fuimos” y pónganle nota." />
+          <Empty icon={<IconPin />} text="Agreguen un lugar al que ya fueron y pónganle nota." action="Agregar lugar" onAction={() => setOpen('new')} />
         )
       ) : (
         <div className="rows">
@@ -96,7 +102,15 @@ export function Places() {
         </div>
       )}
 
-      {open && <PlaceSheet key={open === 'new' ? 'new' : open.id} place={open === 'new' ? null : open} onClose={() => setOpen(null)} />}
+      {open && (
+        <PlaceSheet
+          key={open === 'new' ? 'new' : open.id}
+          place={open === 'new' ? null : open}
+          initialStatus={tab}
+          onSaved={showSaved}
+          onClose={() => setOpen(null)}
+        />
+      )}
     </>
   )
 }

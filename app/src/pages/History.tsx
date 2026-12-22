@@ -8,7 +8,7 @@ import { Poster } from '../components/Poster'
 import { IconBook, IconCalendar, IconCamera, IconFilm, IconPin, IconPlus, IconQuote } from '../components/icons'
 import { Empty, Fab } from '../components/ui'
 import { addDays, daysBetween, fmtMonth, occurrencesIn, parseDate, startOfToday, toIso } from '../lib/dates'
-import { avg, fmtScore } from '../lib/format'
+import { avg, fmtScore, movieScore } from '../lib/format'
 import { photoUrl } from '../lib/photos'
 import { useStore } from '../lib/store'
 import { PEOPLE, placeLabel, type Moment, type Movie, type Photo, type Place, type SpecialDate } from '../lib/types'
@@ -85,7 +85,7 @@ export function HistoryPanel() {
       })
     for (const m of movies)
       if (m.status === 'vista' && m.watchedOn) {
-        const a = avg([m.ratingP1, m.ratingP2])
+        const a = movieScore(m)
         list.push({
           key: `mv-${m.id}`,
           kind: 'movie',

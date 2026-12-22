@@ -1,11 +1,12 @@
 import { useRef, useState, type ReactNode } from 'react'
+import { WhenField } from './MovieSheet'
 import { PhotoStrip } from './Photos'
 import { Sheet } from './Sheet'
 import { StarInput, Stars } from './StarRating'
 import { IconCalendar, IconCup, IconExternal, IconFork, IconGlass, IconPin, IconPlane, IconTree } from './icons'
 import { currentUser, deletePlace, newPlace, notify, saveDate, savePlace } from '../lib/store'
 import { fmtScore, formatDate, isHttpUrl, today } from '../lib/format'
-import { PEOPLE, PLACE_KIND_LABEL, ratingKey, type Person, type Place, type PlaceKind } from '../lib/types'
+import { PEOPLE, PLACE_KIND_LABEL, ratingKey, type Person, type Place, type PlaceKind, type PlaceStatus } from '../lib/types'
 
 export const PLACE_ICON: Record<PlaceKind, () => ReactNode> = {
   restaurante: IconFork,
@@ -46,13 +47,25 @@ function ScoreRow({ name, value }: { name: string; value: number | null }) {
 }
 
 /** Ficha de lugar: se abre en lectura; "Ya fuimos", "Planear" y "Editar" son pasos aparte. */
-export function PlaceSheet({ place, onClose }: { place: Place | null; onClose: () => void }) {
+export function PlaceSheet({
+  place,
+  onClose,
+  initialStatus = 'por_ir',
+  onSaved,
+}: {
+  place: Place | null
+  onClose: () => void
+  /** Al crear: desde "Ya fuimos" el lugar nace visitado (con cuándo y notas de cada uno). */
+  initialStatus?: PlaceStatus
+  /** Tras guardar, para que la lista pueda mostrar dónde quedó. */
+  onSaved?: (saved: Place) => void
+}) {
   const isNew = place === null
   const [mode, setMode] = useState<Mode>(isNew ? 'edit' : 'view')
   const [p, setP] = useState<Place>(() => {
     if (place) return place
     const me = currentUser()
-    return newPlace({ name: '', recommendedBy: me ? [me] : [] })
+    return newPlace({ name: '', recommendedBy: me ? [me] : [], status: initialStatus, visitedOn: initialStatus === 'fuimos' ? today() : null })
   })
   const [planOn, setPlanOn] = useState(nextSaturday)
   const up = (patch: Partial<Place>) => setP((prev) => ({ ...prev, ...patch }))
@@ -66,7 +79,17 @@ export function PlaceSheet({ place, onClose }: { place: Place | null; onClose: (
   const commit = (next: Place) => {
     if (!next.name.trim() || !linkOk) return
     dismiss()
-    savePlace({ ...next, name: next.name.trim(), area: next.area?.trim() || null, link: next.link?.trim() || null, notes: next.notes?.trim() || null })
+    const saved: Place = {
+      ...next,
+      name: next.name.trim(),
+      // Un lugar pendiente no tiene fecha de visita.
+      visitedOn: next.status === 'fuimos' ? next.visitedOn : null,
+      area: next.area?.trim() || null,
+      link: next.link?.trim() || null,
+      notes: next.notes?.trim() || null,
+    }
+    savePlace(saved)
+    onSaved?.(saved)
   }
 
   const remove = () => {
@@ -166,10 +189,7 @@ export function PlaceSheet({ place, onClose }: { place: Place | null; onClose: (
   if (mode === 'visit') {
     return (
       <Sheet title="¿Qué tal estuvo?" onClose={onClose} closeRef={closeRef}>
-        <label className="field">
-          <span>Cuándo</span>
-          <input className="input" type="date" value={p.visitedOn ?? ''} onChange={(e) => up({ visitedOn: e.target.value || null })} />
-        </label>
+        <WhenField label="Cuándo fuimos" value={p.visitedOn} onChange={(v) => up({ visitedOn: v })} />
         <StarInput label={PEOPLE.p1} value={p.ratingP1} onChange={(v) => up({ ratingP1: v })} />
         <StarInput label={PEOPLE.p2} value={p.ratingP2} onChange={(v) => up({ ratingP2: v })} />
         <div className="sheet-actions">
@@ -183,19 +203,35 @@ export function PlaceSheet({ place, onClose }: { place: Place | null; onClose: (
 
   // ---------- Agregar / editar ----------
   return (
-    <Sheet title={isNew ? 'Nuevo lugar' : 'Editar'} onClose={onClose} closeRef={closeRef}>
+    <Sheet title={isNew ? (p.status === 'fuimos' ? 'Lugar al que fuimos' : 'Lugar por ir') : 'Editar'} onClose={onClose} closeRef={closeRef}>
       <label className="field">
         <span>Nombre</span>
         <input
           className="input"
           value={p.name}
           onChange={(e) => up({ name: e.target.value })}
-          onKeyDown={(e) => e.key === 'Enter' && isNew && commit(p)}
+          onKeyDown={(e) => e.key === 'Enter' && isNew && p.status === 'por_ir' && commit(p)}
           enterKeyHint="done"
           placeholder="Ese restaurante del que hablamos"
           autoFocus={isNew}
         />
       </label>
+      <div className="field">
+        <span>Estado</span>
+        <div className="chips">
+          <button type="button" className={`chip ${p.status === 'por_ir' ? 'on' : ''}`} aria-pressed={p.status === 'por_ir'} onClick={() => up({ status: 'por_ir' })}>
+            Por ir
+          </button>
+          <button
+            type="button"
+            className={`chip ${p.status === 'fuimos' ? 'on' : ''}`}
+            aria-pressed={p.status === 'fuimos'}
+            onClick={() => up({ status: 'fuimos', visitedOn: p.visitedOn ?? today() })}
+          >
+            Ya fuimos
+          </button>
+        </div>
+      </div>
       <div className="field">
         <span>Tipo</span>
         <div className="chips scroll">
@@ -207,15 +243,12 @@ export function PlaceSheet({ place, onClose }: { place: Place | null; onClose: (
         </div>
       </div>
 
-      {!isNew && p.status === 'fuimos' && (
-        <>
-          <label className="field">
-            <span>Cuándo fueron</span>
-            <input className="input" type="date" value={p.visitedOn ?? ''} onChange={(e) => up({ visitedOn: e.target.value || null })} />
-          </label>
+      {p.status === 'fuimos' && (
+        <div className="reveal">
+          <WhenField label="Cuándo fuimos" value={p.visitedOn} onChange={(v) => up({ visitedOn: v })} />
           <StarInput label={PEOPLE.p1} value={p.ratingP1} onChange={(v) => up({ ratingP1: v })} />
           <StarInput label={PEOPLE.p2} value={p.ratingP2} onChange={(v) => up({ ratingP2: v })} />
-        </>
+        </div>
       )}
 
       <details className="more" open={!isNew}>
@@ -247,19 +280,6 @@ export function PlaceSheet({ place, onClose }: { place: Place | null; onClose: (
             ))}
           </div>
         </div>
-        {!isNew && (
-          <div className="field">
-            <span>Estado</span>
-            <div className="chips">
-              <button type="button" className={`chip ${p.status === 'por_ir' ? 'on' : ''}`} onClick={() => up({ status: 'por_ir' })}>
-                Por ir
-              </button>
-              <button type="button" className={`chip ${p.status === 'fuimos' ? 'on' : ''}`} onClick={() => up({ status: 'fuimos', visitedOn: p.visitedOn ?? today() })}>
-                Ya fuimos
-              </button>
-            </div>
-          </div>
-        )}
         <label className="field">
           <span>Notas</span>
           <textarea className="input" value={p.notes ?? ''} placeholder="Qué pedir, horario, si hay que reservar…" onChange={(e) => up({ notes: e.target.value })} />

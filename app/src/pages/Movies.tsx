@@ -5,7 +5,7 @@ import { PosterQueue } from '../components/PosterQueue'
 import { Poster, hasImage } from '../components/Poster'
 import { IconDice, IconFilm, IconPlus } from '../components/icons'
 import { Empty, PageHead } from '../components/ui'
-import { avg, fmtScore, formatDate } from '../lib/format'
+import { fmtScore, formatDate, movieScore } from '../lib/format'
 import { useStore } from '../lib/store'
 import type { Movie } from '../lib/types'
 
@@ -79,7 +79,7 @@ export function Movies() {
       ) : (
         <div className="grid">
           {list.map((m) => {
-            const a = avg([m.ratingP1, m.ratingP2])
+            const a = movieScore(m)
             const meta =
               m.status === 'vista' ? [a !== null ? `★ ${fmtScore(a)}` : null, formatDate(m.watchedOn)].filter(Boolean).join(' · ') : null
             return (

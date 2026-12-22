@@ -38,14 +38,14 @@ function ScoreRow({ name, value }: { name: string; value: number | null }) {
   )
 }
 
-/** Cuándo la vieron: Hoy y Ayer a un toque; "Otro día" abre el calendario. */
-export function WhenField({ value, onChange }: { value: string | null; onChange: (v: string | null) => void }) {
+/** Cuándo fue: Hoy y Ayer a un toque; "Otro día" abre el calendario. */
+export function WhenField({ label = 'Cuándo la vimos', value, onChange }: { label?: string; value: string | null; onChange: (v: string | null) => void }) {
   const t = today()
   const y = daysAgo(1)
   const [other, setOther] = useState(!!value && value !== t && value !== y)
   return (
     <div className="field">
-      <span>Cuándo la vimos</span>
+      <span>{label}</span>
       <div className="chips">
         <button type="button" className={`chip ${!other && value === t ? 'on' : ''}`} onClick={() => (setOther(false), onChange(t))}>
           Hoy

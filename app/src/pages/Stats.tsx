@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { IconChart } from '../components/icons'
 import { Empty, PageHead } from '../components/ui'
 import { useStore } from '../lib/store'
-import { avg, fmtScore } from '../lib/format'
+import { avg, fmtScore, movieScore } from '../lib/format'
 import { PEOPLE, placeLabel } from '../lib/types'
 
 export function Stats() {
@@ -18,7 +18,7 @@ export function Stats() {
       places.set(p, (places.get(p) ?? 0) + 1)
     }
     const top = [...seen]
-      .map((m) => ({ m, a: avg([m.ratingP1, m.ratingP2]) }))
+      .map((m) => ({ m, a: movieScore(m) }))
       .filter((x) => x.a !== null)
       .sort((a, b) => b.a! - a.a!)
       .slice(0, 5)

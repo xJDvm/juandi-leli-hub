@@ -154,7 +154,7 @@ export function Home() {
     const ym = new Date().toISOString().slice(0, 7)
     return {
       movies: movies.filter((m) => m.watchedOn?.startsWith(ym)).length,
-      places: places.filter((p) => p.visitedOn?.startsWith(ym)).length,
+      places: places.filter((p) => p.status === 'fuimos' && p.visitedOn?.startsWith(ym)).length,
       moments: moments.filter((m) => m.happenedOn.startsWith(ym)).length,
     }
   }, [movies, places, moments])

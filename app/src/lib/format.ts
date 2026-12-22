@@ -46,5 +46,9 @@ export function avg(nums: (number | null)[]): number | null {
   return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null
 }
 
+/** Puntaje final de una película: la suma de las dos notas (sobre 10). Sin las dos notas no hay puntaje. */
+export const movieScore = (m: { ratingP1: number | null; ratingP2: number | null }): number | null =>
+  m.ratingP1 === null || m.ratingP2 === null ? null : m.ratingP1 + m.ratingP2
+
 /** Solo enlaces http(s): nunca javascript:, data:… (el servidor aplica la misma regla). */
 export const isHttpUrl = (s: string | null | undefined): s is string => !!s && /^https?:\/\//i.test(s.trim())
