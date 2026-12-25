@@ -1,3 +1,37 @@
+/*
+ * Actualización forzada, una sola vez por dispositivo: esta versión no espera a que toquen
+ * "Actualizar", toma el control y recarga lo que esté abierto. La marca queda en Cache Storage,
+ * así que los siguientes deploys vuelven a avisar como siempre (UpdatePrompt).
+ */
+const FORCED = { cache: 'forced-update', key: '/__forced-update/snow' }
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    (async () => {
+      const cache = await caches.open(FORCED.cache)
+      if (await cache.match(FORCED.key)) return
+      // Sin versión anterior es una instalación nueva: no hay nada que forzar.
+      const updating = !!self.registration.active
+      await cache.put(FORCED.key, new Response(updating ? 'pending' : 'done'))
+      if (updating) await self.skipWaiting()
+    })(),
+  )
+})
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    (async () => {
+      const cache = await caches.open(FORCED.cache)
+      const mark = await cache.match(FORCED.key)
+      if (!mark || (await mark.text()) !== 'pending') return
+      await cache.put(FORCED.key, new Response('done'))
+      await self.clients.claim()
+      // Sin await: la recarga espera a que termine esta activación.
+      for (const client of await self.clients.matchAll({ type: 'window' })) client.navigate(client.url).catch(() => {})
+    })(),
+  )
+})
+
 /* Notificaciones push: se importa dentro del service worker que genera vite-plugin-pwa. */
 self.addEventListener('push', (event) => {
   let data = {}

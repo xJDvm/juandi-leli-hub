@@ -13,9 +13,12 @@ export const STORAGE = {
   pushPrefs: 'hub:push:v1',
   /** Ya se mostró la invitación a activar avisos. */
   pushHint: 'hub:pushhint:v1',
+  /** Ya se mostró la nevada de bienvenida. */
+  snowIntro: 'hub:snowintro:v1',
 } as const
 
-type Key = keyof typeof STORAGE
+/** `snowIntro` es nueva: no existía en las versiones anteriores. */
+type Key = Exclude<keyof typeof STORAGE, 'snowIntro'>
 
 /** Claves de las versiones anteriores y cómo se traduce cada valor al formato actual. */
 const LEGACY: Record<Key, [string, (raw: string) => string]> = {

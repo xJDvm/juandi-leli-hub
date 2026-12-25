@@ -10,6 +10,7 @@ import { Places } from './pages/Places'
 import { List } from './pages/List'
 import { Gifts } from './pages/Gifts'
 import { IconFilm, IconGrid, IconHeart, IconHeartLine, IconHome, IconPin, type IconProps } from './components/icons'
+import { SnowIntro } from './components/Snow'
 import { Toast } from './components/ui'
 import { EnrollPasskey } from './pages/EnrollPasskey'
 import { Login } from './pages/Login'
@@ -126,6 +127,7 @@ export default function App() {
       </main>
       <Nav />
       <Toast />
+      <SnowIntro />
     </BrowserRouter>
   )
 }
